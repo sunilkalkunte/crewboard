@@ -12,6 +12,12 @@ PORT = 8765
 BASE = f"http://127.0.0.1:{PORT}"
 TOKEN = "the-real-access-token"
 COOKIE = f"crewboard_session_{PORT}"
+FIRST_RUN = (
+    "Board Add your first repository Crewboard runs on your machine and works on a branch. It "
+    "works through swfactory, which runs the agents and controls merging. Choose a local Git "
+    "repository with swfactory set up Check its test command in factory.config.json Set the "
+    "protected paths in factory.config.json Choose a repository"
+)
 STALE = "Go back, reload the page and try again."
 
 
@@ -109,9 +115,7 @@ def test_signed_in_pages() -> None:
         page = client.get("/").text
         assert "&lt;b&gt;Dana&lt;/b&gt;" in page and "<b>" not in page
         main = page.split('<main id="main" tabindex="-1">')[1].split("</main>")[0]
-        assert re.sub(r"<[^>]*>", "", main).split()[:5] == [
-            "Board", "Add", "your", "first", "repository",
-        ]  # fmt: skip
+        assert " ".join(re.sub(r"<[^>]*>", "", main).split()) == FIRST_RUN
         assert client.get("/sign-in").headers["location"] == "/"
 
 

@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from markupsafe import escape
 
 from app.store import Store
-from tests.test_access import BASE, FOREIGN, csrf, new_client, sign_in
+from tests.test_access import BASE, FIRST_RUN, FOREIGN, csrf, new_client, sign_in
 
 NOT_BUILT = "This screen is not built yet."
 PANEL = "Add your first repository"
@@ -93,21 +93,16 @@ def assert_refused(response, message: str, typed: str, data_folder: Path) -> Non
 
 
 def test_first_run(client: TestClient, repo: Path) -> None:
-    for path, screen in [("/", "Board"), ("/projects", "Projects")]:
+    for path, expected in [
+        ("/", FIRST_RUN),
+        ("/projects", FIRST_RUN.replace("Board", "Projects", 1) + " Repositories + Add repository"),
+    ]:
         page = client.get(path).text
-        assert text(page).startswith(
-            f"{screen} {PANEL} Crewboard runs on your machine and works on a branch. It works "
-            "through swfactory, which runs the agents and controls merging. "
-            "Choose a local Git repository with swfactory set up "
-            "Check its test command in factory.config.json "
-            "Set the protected paths in factory.config.json "
-            "Choose a repository"
-        )
+        assert text(page) == expected
         assert '<a class="btn primary" href="/projects/add">Choose a repository</a>' in page
         assert f"<h2>{PANEL}</h2>" in page
         assert page.count("<li>") == 3 and "<ol>" in page
         assert NOT_BUILT not in page
-    assert "Repositories + Add repository" in text(client.get("/projects").text)
 
     add(client, repo)
     for path in ("/", "/projects"):
