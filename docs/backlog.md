@@ -46,6 +46,19 @@ F01 comes before F02, so it carries only the styles the Sign in screen needs. It
 - AC-10: Responses carry a Content-Security-Policy that allows only Crewboard's own scripts and styles.
 - AC-11: The person's name is read with `git config --global user.name` and shown escaped. With no name set, Crewboard does not start and says how to set it.
 
+Known gaps in F01 as merged (PR #1). AC-12 and above are numbered in the F01 spec, not in this list.
+
+- **Shared cookie (revisit before Release 2).** Browsers do not separate cookies by port, so another server on the same host name receives the session cookie and can use it until sign-out or restart.
+- AC-15: a port held by another server on all addresses may not be reported as busy. The socket behaviour is confirmed on macOS; it was not tried with the app running.
+- AC-10: malformed HTTP is answered by the server itself, without the Content-Security-Policy header.
+- AC-14: port 80 is refused, because browsers leave `:80` out of `Host` and `Origin`.
+- AC-7: a pasted value over about 4 KB gets a plain 400, not "Wrong token".
+- AC-7: the script's behaviour, including "Sign in" being disabled while the field is empty, has no automated test.
+- AC-12: `/sign-in?wrong` shows the form even when signed in.
+- A space copied with the token gives "Wrong token".
+- Responses lack `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`; add them before a screen shows repo content.
+- "Session ended" and "Signed out" may not be announced by screen readers. Typing after a wrong token leaves `aria-describedby` pointing at the removed message. A very long name with no spaces can overflow a narrow screen.
+
 ### F02 Layout, navigation, themes, colors and components
 Screen: Style sheet; the header on every screen.
 Risk: **low** · Control: no · Gate: no. CSS counts toward the line limit, so this may need splitting.
@@ -204,6 +217,8 @@ Risk: **low** · Control: no · **Blocked by G1, G11 (escaped defects, agreement
 - AC-4: Nothing on the screen describes a person.
 
 ## Release 2: approve
+
+Before the first action: decide what to do about the shared session cookie (see F01, known gaps).
 
 All of these wait for the control interface.
 
