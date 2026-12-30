@@ -5,7 +5,7 @@ Build in this order. One `/swfactory:new` per feature. Split a feature if it wou
 ## Release 1: watch and audit
 | # | Feature | Screen |
 | --- | --- | --- |
-| F01 | App skeleton, localhost only, local login token, protection against cross-site requests | All |
+| F01 | App skeleton, localhost only, local login token, protection against cross-site requests | Sign in, All |
 | F02 | Layout, navigation, light and dark themes, colors and components | Style sheet |
 | F03 | Register and remove repos, with a first-run state | Projects |
 | F04 | Check swfactory setup and version for each repo | Projects |
