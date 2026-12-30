@@ -12,6 +12,13 @@ from app.access import SIGN_IN, Access, Guard, same
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(HERE / "templates")
+SCREENS = {
+    "/": "Board",
+    "/inbox": "Inbox",
+    "/audit": "Audit",
+    "/metrics": "Metrics",
+    "/projects": "Projects",
+}
 
 
 def create_app(port: int, token: str, person: str) -> Guard:
@@ -29,10 +36,17 @@ def create_app(port: int, token: str, person: str) -> Guard:
     async def refused(request: Request, error: HTTPException) -> Response:
         return PlainTextResponse(error.detail, error.status_code, error.headers)
 
-    @app.get("/")
-    async def home(request: Request) -> Response:
-        context = {"person": person, "csrf": access.session_csrf(request)}
-        return templates.TemplateResponse(request, "home.html", context)
+    async def not_built(request: Request) -> Response:
+        context = {
+            "screens": SCREENS,
+            "screen": SCREENS[request.scope["path"]],
+            "person": person,
+            "csrf": access.session_csrf(request),
+        }
+        return templates.TemplateResponse(request, "not_built.html", context)
+
+    for path in SCREENS:
+        app.get(path)(not_built)
 
     @app.get(SIGN_IN)
     async def sign_in_page(request: Request) -> Response:

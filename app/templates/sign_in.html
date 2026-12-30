@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Crewboard: Sign in{% endblock %}
-{% block main %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<main class="sign-in">
 <section class="card">
   <h1><svg width="24" height="24" viewBox="0 0 18 18" aria-hidden="true"><path d="M1 2h16v3.5H1zM1 7.25h11v3.5H1zM1 12.5h6V16H1z" fill="currentColor"></path></svg>Crewboard</h1>
   {% if state == "ended" %}
@@ -21,4 +22,5 @@
     <p id="hint">Find the token in the terminal where you started Crewboard.</p>
   </form>
 </section>
+</main>
 {% endblock %}

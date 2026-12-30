@@ -5,7 +5,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
-from app.web import create_app
+from app.web import SCREENS, create_app
 
 PORT = 8765
 BASE = f"http://127.0.0.1:{PORT}"
@@ -75,7 +75,10 @@ def test_localhost_is_accepted() -> None:
 
 @pytest.mark.parametrize(
     "path",
-    ["/", "/docs", "/redoc", "/openapi.json", "/nothing", "/sign-in/", "/static", "//static/x"],
+    [
+        *SCREENS, "/docs", "/redoc", "/openapi.json", "/nothing", "/sign-in/", "/static",
+        "//static/x",
+    ],
 )
 def test_pages_need_a_session(client: TestClient, path: str) -> None:
     response = client.get(BASE + path)
@@ -103,9 +106,9 @@ def test_signed_in_pages() -> None:
         assert (response.status_code, response.headers["location"]) == (303, "/")
         page = client.get("/").text
         assert "&lt;b&gt;Dana&lt;/b&gt;" in page and "<b>" not in page
-        main = page.split("<main>")[1].split("</main>")[0]
+        main = page.split('<main id="main" tabindex="-1">')[1].split("</main>")[0]
         assert re.sub(r"<[^>]*>", "", main).split() == [
-            "Crewboard", "&lt;b&gt;Dana&lt;/b&gt;", "Sign", "out",
+            "Board", "This", "screen", "is", "not", "built", "yet.",
         ]  # fmt: skip
         assert client.get("/sign-in").headers["location"] == "/"
 
@@ -359,6 +362,7 @@ def test_every_response_has_the_policy(client: TestClient) -> None:
             "script-src": "'self'",
             "style-src": "'self'",
             "img-src": "'self'",
+            "font-src": "'self'",
             "form-action": "'self'",
             "base-uri": "'none'",
             "frame-ancestors": "'none'",
@@ -370,6 +374,6 @@ def test_every_response_has_the_policy(client: TestClient) -> None:
 def test_pages_have_nothing_inline_and_no_other_host(client: TestClient) -> None:
     pages = [client.get("/sign-in").text, client.get("/sign-in?wrong").text]
     sign_in(client)
-    pages.append(client.get("/").text)
+    pages.extend(client.get(path).text for path in SCREENS)
     for page in pages:
         assert not re.search(r"<style|\sstyle=|\son\w+=|<script(?! src=)|https?://", page)
