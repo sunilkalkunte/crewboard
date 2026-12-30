@@ -1,0 +1,31 @@
+:root{--bg:#F2F4F1;--sf:#FFFFFF;--sf2:#E9EEEB;--ink:#14201D;--mut:#465551;--ln:#D2DAD6;--ctl:#74827D;--ac:#0A625A;--acink:#FFFFFF;--need:#744500;--needbg:#FFEDC7;--bad:#942A19;--badbg:#FBE5E0}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.45 system-ui,sans-serif;min-height:100vh}
+h1,p{margin:0}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+main{padding:64px 20px 32px;display:flex;flex-direction:column;gap:12px;align-items:center}
+h1{display:flex;align-items:center;justify-content:center;gap:10px;font-size:20px;font-weight:700}
+
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:8px;width:100%;max-width:400px;box-sizing:border-box;padding:28px}
+.card,.card form{display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:4px}
+.message{display:flex;gap:10px;align-items:center}
+.field .message{gap:8px}
+label{font-weight:600}
+#token{font:12px ui-monospace,monospace;color:var(--ink);background:var(--sf);border:1px solid var(--ctl);border-radius:6px;padding:6px 8px;box-sizing:border-box;min-height:32px}
+#token[aria-invalid=true]{border-color:var(--bad)}
+#hint{color:var(--mut);text-align:center}
+
+.chip{display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:4px;font-weight:600;font-size:12px;white-space:nowrap}
+.chip::before{content:"";width:9px;height:9px;flex:none;box-sizing:border-box;background:currentColor}
+.need{color:var(--need);background:var(--needbg)}
+.need::before{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.bad{color:var(--bad);background:var(--badbg)}
+.bad::before{clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
+.idle{color:var(--mut);background:var(--sf2)}
+.chip.idle::before{border-radius:50%;border:1.5px solid currentColor;background:none}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:32px;box-sizing:border-box;padding:4px 12px;border-radius:6px;border:1px solid var(--ctl);background:var(--sf);color:var(--ink);font:600 13px system-ui,sans-serif;cursor:pointer}
+.btn.primary{background:var(--ac);border-color:var(--ac);color:var(--acink)}
+.btn:disabled{cursor:not-allowed;border-style:dashed;background:var(--sf2);border-color:var(--ctl);color:var(--mut)}
+.link{min-height:24px;padding:0;border:0;background:none;color:var(--ac);font:inherit;text-decoration:underline;cursor:pointer}
+.link:hover{text-decoration-thickness:2px}
