@@ -28,7 +28,7 @@ body{margin:0}
 .btn.primary,.cb a.btn.primary{background:var(--ac);border-color:var(--ac);color:var(--acink)}
 .role{display:inline-grid;place-items:center;width:22px;height:18px;border:1px solid var(--ln);border-radius:4px;font:600 10px 'IBM Plex Mono',monospace;color:var(--mut);flex:none}
 .bars{display:inline-flex;gap:1px}.bars i{width:3px;height:10px;background:var(--ln)}.b1 i:first-child,.b2 i:nth-child(-n+2),.b3 i{background:currentColor}
-.cb textarea,.cb input[type=text],.cb input[type=number],.cb select{font:13px 'IBM Plex Sans',system-ui,sans-serif;color:var(--ink);background:var(--sf);border:1px solid var(--ctl);border-radius:6px;padding:6px 8px;box-sizing:border-box;min-height:32px}.cb input[type=radio],.cb input[type=checkbox]{accent-color:var(--ac);width:16px;height:16px;margin:0;flex:none}
+.cb textarea,.cb input[type=text],.cb input[type=password],.cb input[type=number],.cb select{font:13px 'IBM Plex Sans',system-ui,sans-serif;color:var(--ink);background:var(--sf);border:1px solid var(--ctl);border-radius:6px;padding:6px 8px;box-sizing:border-box;min-height:32px}.cb input[type=radio],.cb input[type=checkbox]{accent-color:var(--ac);width:16px;height:16px;margin:0;flex:none}
 .cb table{border-collapse:collapse;width:100%}.cb th,.cb td{text-align:left;padding:7px 12px;border-bottom:1px solid var(--ln);vertical-align:top}.cb th{font-size:12px;color:var(--mut);font-weight:600}
 .ph{font-size:13px;padding:8px 12px;border-bottom:1px solid var(--ln)}kbd{font:600 11px 'IBM Plex Mono',monospace;border:1px solid var(--ctl);border-bottom-width:2px;border-radius:4px;padding:0 5px}
 .cb .btn:disabled{cursor:not-allowed;border-style:dashed;background:var(--sf2);border-color:var(--ctl);color:var(--mut)}
@@ -46,10 +46,10 @@ body{margin:0}
       <a class="btn" style="border-color:transparent" href="Settings.dc.html">Projects</a>
     </nav>
     <span style="flex:1"></span>
-    <span class="chip {{liveKind}}" role="status">{{liveText}}</span><span class="mono" style="color:var(--mut)">{{updatedText}}</span>
-    <span class="mono" style="color:var(--mut)">Limit 62% · resets 14:00</span>
+    <span class="chip {{liveKind}}" role="status">{{liveText}}</span><span class="mono" style="color:var(--mut);display:flex;flex-direction:column;line-height:1.35"><span>{{updatedText}}</span><span>Limit 62% · resets 14:00</span></span>
     <button type="button" class="btn" onClick="{{toggle}}">{{themeLabel}}</button>
     <a class="btn primary" href="NewTask.dc.html">+ New task</a>
+    <span style="display:flex;flex-direction:column;align-items:flex-start;line-height:1.35"><strong>Dana Okafor</strong><a href="SignIn.dc.html" onClick="{{signOut}}" style="display:inline-block;min-height:24px;line-height:24px">Sign out</a></span>
   </header>
   <sc-if value="{{lost}}" hint-placeholder-val="{{false}}"><div role="alert" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 20px;background:var(--badbg);color:var(--bad);border-bottom:2px solid var(--bad)"><strong>Connection to swfactory lost.</strong><span style="flex:1 1 300px">This screen shows data from 11:16:04 and may be out of date. Retrying every 5 seconds. Actions are off.</span><button type="button" class="btn" onClick="{{retry}}">Retry now</button></div></sc-if>
 
@@ -116,7 +116,7 @@ class Component extends DCLogic {
     if (this.busy()) return;
     this.setState({ req: { key, what, phase: 'pending' } });
     this.timer = setTimeout(() => {
-      if (this.state.conn === 'lost') { this.setState({ req: { key, what, phase: 'refused', reason: 'no_reply: the connection dropped before swfactory answered. Check History before trying again.' } }); return; }
+      if (this.state.conn === 'lost') { this.setState({ req: { key, what, phase: 'refused', reason: 'The connection dropped before swfactory answered. Check History before trying again.' } }); return; }
       if (this.state.reply2 === 'refuse') { this.setState({ req: { key, what, phase: 'refused', reason } }); return; }
       this.setState({ req: null }); ok();
     }, 1400);
@@ -128,7 +128,8 @@ class Component extends DCLogic {
     const toggle = () => { const n = theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('cb-theme', n); } catch (e) {} this.setState({ theme: n }); };
     const lost = s.conn === 'lost', r = s.req || {};
     const on = (v) => v ? 'var(--sf2)' : 'var(--sf)';
-    return Object.assign({ theme, toggle, themeLabel: theme === 'dark' ? 'Light theme' : 'Dark theme',
+    const signOut = () => { try { localStorage.setItem('cb-signin', 'out'); } catch (e) {} };
+    return Object.assign({ theme, toggle, signOut, themeLabel: theme === 'dark' ? 'Light theme' : 'Dark theme',
       lost, busy: this.busy(),
       liveKind: lost ? 'bad' : 'ok', liveText: lost ? 'Connection lost' : 'Live', updatedText: lost ? 'Last data 11:16:04 · ' + s.age + 's ago' : 'Updated ' + s.age + 's ago',
       rq: { pending: r.phase === 'pending', refused: r.phase === 'refused', what: r.what, reason: r.reason, clear: () => this.setState({ req: null }) },

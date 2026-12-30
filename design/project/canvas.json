@@ -75,7 +75,7 @@
       "x": 2880,
       "y": 1500,
       "w": 1360,
-      "h": 3600,
+      "h": 4300,
       "title": "States",
       "expand": "fill",
       "is_interactive": true
@@ -107,6 +107,16 @@
       "w": 1360,
       "h": 1500,
       "title": "Metrics",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "SignIn.dc.html",
+      "x": 8640,
+      "y": 0,
+      "w": 1360,
+      "h": 900,
+      "title": "Sign in",
       "expand": "fill",
       "is_interactive": true
     }

@@ -12,6 +12,7 @@ Anything left out is listed below.
 - `Metrics.dc.html`
 - `NewTask.dc.html`
 - `Settings.dc.html`
+- `SignIn.dc.html`
 - `Spec.dc.html`
 - `States.dc.html`
 - `Styles.dc.html`
