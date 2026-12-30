@@ -11,5 +11,7 @@
   "limits": {
     "max_changed_lines": 400
   },
-  "pr": false
+  "pr": true,
+  "auto_merge": true,
+  "preview": "python -m app --port {port}"
 }
