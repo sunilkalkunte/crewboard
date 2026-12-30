@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crewboard: Board</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.cb{--bg:#F2F4F1;--sf:#FFFFFF;--sf2:#E9EEEB;--ink:#14201D;--mut:#465551;--ln:#D2DAD6;--ctl:#74827D;--ac:#0A625A;--acink:#FFFFFF;--need:#744500;--needbg:#FFEDC7;--work:#1B4F8C;--workbg:#E2EDFB;--ok:#185C31;--okbg:#DFF0E2;--bad:#942A19;--badbg:#FBE5E0;background:var(--bg);color:var(--ink);font:13px/1.45 'IBM Plex Sans',system-ui,sans-serif;min-height:100vh}
+.cb[data-theme=dark]{--bg:#0E1312;--sf:#161D1C;--sf2:#1F2826;--ink:#E5ECEA;--mut:#A3B1AD;--ln:#2E3937;--ctl:#6E7E79;--ac:#5FCBBE;--acink:#052220;--need:#F3BD62;--needbg:#352810;--work:#93BDF6;--workbg:#142743;--ok:#85D29A;--okbg:#122B1B;--bad:#FFA08F;--badbg:#3D1A14}
+.cb a{color:var(--ac)}.cb a:hover{text-decoration-thickness:2px}.cb :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.cb h1,.cb h2,.cb h3,.cb p,.cb ul,.cb ol{margin:0}.cb ul.plain{list-style:none;padding:0}.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:4px;font-weight:600;font-size:12px;white-space:nowrap}.chip::before{content:"";width:9px;height:9px;flex:none;box-sizing:border-box;background:currentColor}
+.need{color:var(--need);background:var(--needbg)}.need::before{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.work{color:var(--work);background:var(--workbg)}.chip.work::before{border-radius:50%;border:1.5px solid currentColor;background:linear-gradient(90deg,transparent 50%,currentColor 50%)}
+.ok{color:var(--ok);background:var(--okbg)}.ok::before{clip-path:polygon(0 55%,16% 40%,38% 62%,84% 12%,100% 28%,38% 92%)}
+.bad{color:var(--bad);background:var(--badbg)}.bad::before{clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
+.idle{color:var(--mut);background:var(--sf2)}.chip.idle::before{border-radius:50%;border:1.5px solid currentColor;background:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;box-sizing:border-box;padding:4px 12px;border-radius:6px;border:1px solid var(--ctl);background:var(--sf);color:var(--ink);font:600 13px 'IBM Plex Sans',system-ui,sans-serif;text-decoration:none;cursor:pointer}.cb a.btn{color:var(--ink)}
+.btn.primary,.cb a.btn.primary{background:var(--ac);border-color:var(--ac);color:var(--acink)}
+.role{display:inline-grid;place-items:center;width:22px;height:18px;border:1px solid var(--ln);border-radius:4px;font:600 10px 'IBM Plex Mono',monospace;color:var(--mut);flex:none}
+.bars{display:inline-flex;gap:1px}.bars i{width:3px;height:10px;background:var(--ln)}.b1 i:first-child,.b2 i:nth-child(-n+2),.b3 i{background:currentColor}
+.cb textarea,.cb input[type=text],.cb input[type=number],.cb select{font:13px 'IBM Plex Sans',system-ui,sans-serif;color:var(--ink);background:var(--sf);border:1px solid var(--ctl);border-radius:6px;padding:6px 8px;box-sizing:border-box;min-height:32px}.cb input[type=radio],.cb input[type=checkbox]{accent-color:var(--ac);width:16px;height:16px;margin:0;flex:none}
+.cb table{border-collapse:collapse;width:100%}.cb th,.cb td{text-align:left;padding:7px 12px;border-bottom:1px solid var(--ln);vertical-align:top}.cb th{font-size:12px;color:var(--mut);font-weight:600}
+.ph{font-size:13px;padding:8px 12px;border-bottom:1px solid var(--ln)}kbd{font:600 11px 'IBM Plex Mono',monospace;border:1px solid var(--ctl);border-bottom-width:2px;border-radius:4px;padding:0 5px}
+.cb .btn:disabled{cursor:not-allowed;border-style:dashed;background:var(--sf2);border-color:var(--ctl);color:var(--mut)}
+</style>
+</helmet>
+<div class="cb" data-theme="{{theme}}">
+  <header style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 20px;background:var(--sf);border-bottom:1px solid var(--ln)">
+    <a href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <span style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M1 2h16v3.5H1zM1 7.25h11v3.5H1zM1 12.5h6V16H1z" fill="currentColor"></path></svg>Crewboard</span>
+    <nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+      <a class="btn" style="background:var(--sf2)" href="Main.dc.html" aria-current="page">Board</a>
+      <a class="btn" style="border-color:transparent" href="Inbox.dc.html">Inbox <span class="chip need">2</span></a>
+      <a class="btn" style="border-color:transparent" href="Audit.dc.html">Audit</a>
+      <a class="btn" style="border-color:transparent" href="Metrics.dc.html">Metrics</a>
+      <a class="btn" style="border-color:transparent" href="Settings.dc.html">Projects</a>
+    </nav>
+    <span style="flex:1"></span>
+    <span class="chip {{liveKind}}" role="status">{{liveText}}</span><span class="mono" style="color:var(--mut)">{{updatedText}}</span>
+    <span class="mono" style="color:var(--mut)">Limit 62% · resets 14:00</span>
+    <button type="button" class="btn" onClick="{{toggle}}">{{themeLabel}}</button>
+    <a class="btn primary" href="NewTask.dc.html">+ New task</a>
+  </header>
+  <sc-if value="{{lost}}" hint-placeholder-val="{{false}}"><div role="alert" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 20px;background:var(--badbg);color:var(--bad);border-bottom:2px solid var(--bad)"><strong>Connection to swfactory lost.</strong><span style="flex:1 1 300px">This screen shows data from 11:16:04 and may be out of date. Retrying every 5 seconds. Actions are off.</span><button type="button" class="btn" onClick="{{retry}}">Retry now</button></div></sc-if>
+
+  <main id="main" style="padding:16px 20px 32px;display:flex;flex-direction:column;gap:16px">
+    <h1 style="font-size:20px;font-weight:600">4 things need you. 2 agents are working.</h1>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;align-items:stretch">
+      <section class="card" aria-labelledby="h-need" style="border-color:var(--need);border-width:2px">
+        <h2 id="h-need" style="font-size:13px;padding:8px 12px;border-bottom:1px solid var(--ln)">Needs you now · 4</h2>
+        <ul class="plain">
+          <sc-for list="{{needs}}" as="n" hint-placeholder-count="4">
+            <li style="display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--ln)">
+              <span style="flex:1;min-width:0"><strong style="display:block">{{n.what}}</strong><span style="color:var(--mut)">{{n.id}} · {{n.title}}</span></span>
+              <sc-if value="{{n.isQ}}" hint-placeholder-val="{{true}}"><a class="btn" href="Inbox.dc.html" onClick="{{n.open}}">Answer</a></sc-if>
+              <sc-if value="{{n.isSpec}}" hint-placeholder-val="{{false}}"><a class="btn" href="Spec.dc.html">Review spec</a></sc-if>
+              <sc-if value="{{n.isMerge}}" hint-placeholder-val="{{false}}"><a class="btn" href="Merge.dc.html">Review merge</a></sc-if>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+
+      <section class="card" aria-labelledby="h-crew">
+        <h2 id="h-crew" style="font-size:13px;padding:8px 12px;border-bottom:1px solid var(--ln)">What each agent is doing</h2>
+        <ul class="plain">
+          <sc-for list="{{crew}}" as="c" hint-placeholder-count="6">
+            <li style="display:grid;grid-template-columns:22px 72px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 12px;min-height:29px">
+              <span class="role" aria-hidden="true">{{c.code}}</span><strong>{{c.name}}</strong><span style="color:var(--mut);line-height:1.3;overflow-wrap:anywhere">{{c.doing}}</span><span class="chip {{c.kind}}">{{c.state}}</span>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+
+      <section class="card" aria-label="Ready to merge and stopped" style="display:flex;flex-direction:column">
+        <div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--ln)">
+          <h2 style="font-size:13px">Ready to merge · 1</h2>
+          <p><span class="chip ok">would merge</span> <strong>001-task-board Add a task board</strong></p>
+          <p style="color:var(--mut)">security, code, approver, ux: pass · checks passed on the current commit</p>
+          <div><a class="btn primary" href="Merge.dc.html">Review and merge</a></div>
+        </div>
+        <div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+          <h2 style="font-size:13px">Stopped · 1</h2>
+          <p><span class="chip bad">Escalated</span> <strong>004-webhook-parser Upgrade webhook parser</strong></p>
+          <p style="color:var(--mut)">all 3 rounds are used up. Security still finds a path that accepts unsigned payloads.</p>
+          <div><a class="btn" href="Inbox.dc.html" onClick="{{openEsc}}">Decide what happens</a></div>
+        </div>
+      </section>
+    </div>
+
+    <div style="overflow-x:auto">
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(250px,1fr));gap:12px">
+        <sc-for list="{{columns}}" as="col" hint-placeholder-count="4">
+          <section aria-label="{{col.name}}" style="display:flex;flex-direction:column;gap:8px">
+            <h2 style="font-size:12px;font-weight:700;padding-bottom:6px;border-bottom:2px solid var(--ln)">{{col.name}} · {{col.count}}</h2>
+            <sc-for list="{{col.cards}}" as="t" hint-placeholder-count="2">
+              <a class="card" href="{{t.href}}" style="display:flex;flex-direction:column;gap:6px;padding:10px;text-decoration:none;color:var(--ink)">
+                <span style="display:flex;justify-content:space-between;gap:6px;align-items:center"><span class="chip {{t.kind}}">{{t.state}}</span><span class="mono" style="color:var(--mut)">{{t.time}}</span></span>
+                <strong style="font-size:13px;line-height:1.35">{{t.title}}</strong>
+                <span class="mono" style="color:var(--mut)">{{t.id}} · {{t.repo}}</span>
+                <span style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--mut)"><span>{{t.role}} · {{t.round}}</span><span style="display:inline-flex;align-items:center;gap:5px"><span class="bars {{t.bars}}" aria-hidden="true"><i></i><i></i><i></i></span>{{t.risk}} risk</span></span>
+              </a>
+            </sc-for>
+          </section>
+        </sc-for>
+      </div>
+    </div>
+  </main>
+
+  <aside aria-label="Prototype controls" style="margin:0 20px 20px;padding:8px 12px;border:1px dashed var(--ctl);border-radius:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mut)">
+    <strong>Prototype only</strong>
+    <span>swfactory replies:</span><button type="button" class="btn" aria-pressed="{{proto.accept}}" style="background:{{proto.acceptBg}}" onClick="{{proto.setAccept}}">Accept</button><button type="button" class="btn" aria-pressed="{{proto.refuse}}" style="background:{{proto.refuseBg}}" onClick="{{proto.setRefuse}}">Refuse</button>
+    <span style="margin-left:12px">Connection:</span><button type="button" class="btn" aria-pressed="{{proto.live}}" style="background:{{proto.liveBg}}" onClick="{{proto.setLive}}">Live</button><button type="button" class="btn" aria-pressed="{{proto.lost}}" style="background:{{proto.lostBg}}" onClick="{{proto.setLost}}">Lost</button>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1360,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = Object.assign({ theme: null, req: null, reply2: 'accept', conn: 'live', age: 2 }, this.init ? this.init() : {}); }
+  componentDidMount() {
+    try { const t = localStorage.getItem('cb-theme'); if (t) this.setState({ theme: t }); } catch (e) {}
+    this.clock = setInterval(() => this.setState((s) => ({ age: s.conn === 'live' ? (s.age + 1) % 5 : s.age + 1 })), 1000);
+    if (this.mounted) this.mounted();
+  }
+  componentWillUnmount() { clearInterval(this.clock); clearTimeout(this.timer); }
+  busy() { return this.state.conn === 'lost' || !!(this.state.req && this.state.req.phase === 'pending'); }
+  label(key, idle) { const r = this.state.req; return r && r.key === key && r.phase === 'pending' ? 'Waiting for swfactory…' : idle; }
+  act(key, what, reason, ok) {
+    if (this.busy()) return;
+    this.setState({ req: { key, what, phase: 'pending' } });
+    this.timer = setTimeout(() => {
+      if (this.state.conn === 'lost') { this.setState({ req: { key, what, phase: 'refused', reason: 'no_reply: the connection dropped before swfactory answered. Check History before trying again.' } }); return; }
+      if (this.state.reply2 === 'refuse') { this.setState({ req: { key, what, phase: 'refused', reason } }); return; }
+      this.setState({ req: null }); ok();
+    }, 1400);
+  }
+  toHistory(task) { try { localStorage.setItem('cb-audit-task', task); } catch (e) {} }
+  renderVals() {
+    const s = this.state;
+    const theme = s.theme ?? this.props.theme ?? 'light';
+    const toggle = () => { const n = theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('cb-theme', n); } catch (e) {} this.setState({ theme: n }); };
+    const lost = s.conn === 'lost', r = s.req || {};
+    const on = (v) => v ? 'var(--sf2)' : 'var(--sf)';
+    return Object.assign({ theme, toggle, themeLabel: theme === 'dark' ? 'Light theme' : 'Dark theme',
+      lost, busy: this.busy(),
+      liveKind: lost ? 'bad' : 'ok', liveText: lost ? 'Connection lost' : 'Live', updatedText: lost ? 'Last data 11:16:04 · ' + s.age + 's ago' : 'Updated ' + s.age + 's ago',
+      rq: { pending: r.phase === 'pending', refused: r.phase === 'refused', what: r.what, reason: r.reason, clear: () => this.setState({ req: null }) },
+      proto: { accept: s.reply2 === 'accept', refuse: s.reply2 === 'refuse', live: !lost, lost, acceptBg: on(s.reply2 === 'accept'), refuseBg: on(s.reply2 === 'refuse'), liveBg: on(!lost), lostBg: on(lost),
+        setAccept: () => this.setState({ reply2: 'accept', req: null }), setRefuse: () => this.setState({ reply2: 'refuse', req: null }),
+        setLive: () => this.setState({ conn: 'live', age: 0 }), setLost: () => this.setState({ conn: 'lost', age: 0 }) },
+      retry: () => this.setState({ conn: 'live', age: 0 })
+    }, this.view());
+  }
+  view() {
+    const card = (id, title, repo, kind, state, role, round, risk, time, href) => ({ id, title, repo, kind, state, role, round, risk, time, href, bars: { Low: 'b1', Medium: 'b2', High: 'b3' }[risk] });
+    const cols = [
+      { name: 'Open', cards: [
+        card('010-sync-time', 'Show last sync time in the header', 'ledger-web', 'idle', 'Queued', 'Lead', 'not started', 'Low', '2h', 'NewTask.dc.html'),
+        card('011-upload-retry', 'Retry failed uploads with backoff', 'fieldnotes-cli', 'idle', 'Queued', 'Lead', 'not started', 'Medium', '35m', 'NewTask.dc.html')] },
+      { name: 'In progress', cards: [
+        card('006-sync-json', 'Add --json output to the sync command', 'fieldnotes-cli', 'work', 'In review', 'Code review', 'round 2 of 3', 'Low', '6m', 'Task.dc.html'),
+        card('009-table-keys', 'Keyboard navigation for the invoice table', 'ledger-web', 'work', 'Building', 'Builder', 'round 1 of 3', 'Medium', '14m', 'Task.dc.html')] },
+      { name: 'Waiting on you', cards: [
+        card('004-webhook-parser', 'Upgrade the payment webhook parser', 'ledger-web', 'bad', 'Escalated', 'Security', 'round 3 of 3', 'High', '1h 12m', 'Inbox.dc.html'),
+        card('007-search-limit', 'Rate-limit the public search endpoint', 'harbor-api', 'need', 'Question', 'Builder', 'round 1 of 3', 'Medium', '22m', 'Inbox.dc.html'),
+        card('008-session-tokens', 'Rotate session tokens on password change', 'harbor-api', 'need', 'Approve spec', 'Lead', 'not started', 'High', '9m', 'Spec.dc.html'),
+        card('001-task-board', 'Add a task board', 'harbor-api', 'ok', 'Ready to merge', 'Approver', 'round 2 of 3', 'Low', '4m', 'Merge.dc.html')] },
+      { name: 'Done', cards: [
+        card('003-due-dates', 'Fix timezone drift in due dates', 'ledger-web', 'ok', 'Merged', 'Approver', 'round 1 of 3', 'Low', '3h', 'Merge.dc.html'),
+        card('002-settings-cache', 'Cache repository settings lookup', 'harbor-api', 'ok', 'Merged', 'Approver', 'round 2 of 3', 'Medium', '1d', 'Merge.dc.html')] }
+    ].map((c) => ({ ...c, count: c.cards.length }));
+    return {
+      openEsc: () => { try { localStorage.setItem('cb-q', '1'); } catch (e) {} },
+      columns: cols,
+      needs: [
+        { what: 'Decide: escalated after 3 rounds', id: '004-webhook-parser', title: 'Webhook parser', isQ: true, open: () => { try { localStorage.setItem('cb-q', '1'); } catch (e) {} } },
+        { what: 'Answer: limit by API key or IP?', id: '007-search-limit', title: 'Search rate limit', isQ: true, open: () => { try { localStorage.setItem('cb-q', '0'); } catch (e) {} } },
+        { what: 'Approve the spec (high risk)', id: '008-session-tokens', title: 'Session tokens', isSpec: true },
+        { what: 'Merge or send back', id: '001-task-board', title: 'Task board', isMerge: true }
+      ],
+      crew: [
+        { code: 'LD', name: 'Lead', doing: '008-session-tokens spec sent to you', kind: 'need', state: 'Waiting' },
+        { code: 'BD', name: 'Builder', doing: '009-table-keys · editing InvoiceTable.ts', kind: 'work', state: 'Working' },
+        { code: 'SE', name: 'Security', doing: '004-webhook-parser · stopped at round 3', kind: 'bad', state: 'Stopped' },
+        { code: 'CR', name: 'Code', doing: '006-sync-json · reading cli/sync.py', kind: 'work', state: 'Working' },
+        { code: 'UX', name: 'UI/UX', doing: 'Next: 009-table-keys review', kind: 'idle', state: 'Idle' },
+        { code: 'AP', name: 'Approver', doing: '001-task-board would merge', kind: 'need', state: 'Waiting' }
+      ]
+    };
+  }
+
+}
+</script>
+</body>
+</html>

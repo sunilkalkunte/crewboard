@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crewboard: Task detail</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+.cb{--bg:#F2F4F1;--sf:#FFFFFF;--sf2:#E9EEEB;--ink:#14201D;--mut:#465551;--ln:#D2DAD6;--ctl:#74827D;--ac:#0A625A;--acink:#FFFFFF;--need:#744500;--needbg:#FFEDC7;--work:#1B4F8C;--workbg:#E2EDFB;--ok:#185C31;--okbg:#DFF0E2;--bad:#942A19;--badbg:#FBE5E0;background:var(--bg);color:var(--ink);font:13px/1.45 'IBM Plex Sans',system-ui,sans-serif;min-height:100vh}
+.cb[data-theme=dark]{--bg:#0E1312;--sf:#161D1C;--sf2:#1F2826;--ink:#E5ECEA;--mut:#A3B1AD;--ln:#2E3937;--ctl:#6E7E79;--ac:#5FCBBE;--acink:#052220;--need:#F3BD62;--needbg:#352810;--work:#93BDF6;--workbg:#142743;--ok:#85D29A;--okbg:#122B1B;--bad:#FFA08F;--badbg:#3D1A14}
+.cb a{color:var(--ac)}.cb a:hover{text-decoration-thickness:2px}.cb :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.cb h1,.cb h2,.cb h3,.cb p,.cb ul,.cb ol{margin:0}.cb ul.plain{list-style:none;padding:0}.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:12px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:4px;font-weight:600;font-size:12px;white-space:nowrap}.chip::before{content:"";width:9px;height:9px;flex:none;box-sizing:border-box;background:currentColor}
+.need{color:var(--need);background:var(--needbg)}.need::before{clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.work{color:var(--work);background:var(--workbg)}.chip.work::before{border-radius:50%;border:1.5px solid currentColor;background:linear-gradient(90deg,transparent 50%,currentColor 50%)}
+.ok{color:var(--ok);background:var(--okbg)}.ok::before{clip-path:polygon(0 55%,16% 40%,38% 62%,84% 12%,100% 28%,38% 92%)}
+.bad{color:var(--bad);background:var(--badbg)}.bad::before{clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%)}
+.idle{color:var(--mut);background:var(--sf2)}.chip.idle::before{border-radius:50%;border:1.5px solid currentColor;background:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;box-sizing:border-box;padding:4px 12px;border-radius:6px;border:1px solid var(--ctl);background:var(--sf);color:var(--ink);font:600 13px 'IBM Plex Sans',system-ui,sans-serif;text-decoration:none;cursor:pointer}.cb a.btn{color:var(--ink)}
+.btn.primary,.cb a.btn.primary{background:var(--ac);border-color:var(--ac);color:var(--acink)}
+.role{display:inline-grid;place-items:center;width:22px;height:18px;border:1px solid var(--ln);border-radius:4px;font:600 10px 'IBM Plex Mono',monospace;color:var(--mut);flex:none}
+.bars{display:inline-flex;gap:1px}.bars i{width:3px;height:10px;background:var(--ln)}.b1 i:first-child,.b2 i:nth-child(-n+2),.b3 i{background:currentColor}
+.cb textarea,.cb input[type=text],.cb input[type=number],.cb select{font:13px 'IBM Plex Sans',system-ui,sans-serif;color:var(--ink);background:var(--sf);border:1px solid var(--ctl);border-radius:6px;padding:6px 8px;box-sizing:border-box;min-height:32px}.cb input[type=radio],.cb input[type=checkbox]{accent-color:var(--ac);width:16px;height:16px;margin:0;flex:none}
+.cb table{border-collapse:collapse;width:100%}.cb th,.cb td{text-align:left;padding:7px 12px;border-bottom:1px solid var(--ln);vertical-align:top}.cb th{font-size:12px;color:var(--mut);font-weight:600}
+.ph{font-size:13px;padding:8px 12px;border-bottom:1px solid var(--ln)}kbd{font:600 11px 'IBM Plex Mono',monospace;border:1px solid var(--ctl);border-bottom-width:2px;border-radius:4px;padding:0 5px}
+.cb .btn:disabled{cursor:not-allowed;border-style:dashed;background:var(--sf2);border-color:var(--ctl);color:var(--mut)}
+</style>
+</helmet>
+<div class="cb" data-theme="{{theme}}">
+  <header style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 20px;background:var(--sf);border-bottom:1px solid var(--ln)">
+    <a href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <span style="display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M1 2h16v3.5H1zM1 7.25h11v3.5H1zM1 12.5h6V16H1z" fill="currentColor"></path></svg>Crewboard</span>
+    <nav aria-label="Main" style="display:flex;flex-wrap:wrap;gap:4px">
+      <a class="btn" style="background:var(--sf2)" href="Main.dc.html" aria-current="page">Board</a>
+      <a class="btn" style="border-color:transparent" href="Inbox.dc.html">Inbox <span class="chip need">2</span></a>
+      <a class="btn" style="border-color:transparent" href="Audit.dc.html">Audit</a>
+      <a class="btn" style="border-color:transparent" href="Metrics.dc.html">Metrics</a>
+      <a class="btn" style="border-color:transparent" href="Settings.dc.html">Projects</a>
+    </nav>
+    <span style="flex:1"></span>
+    <span class="chip {{liveKind}}" role="status">{{liveText}}</span><span class="mono" style="color:var(--mut)">{{updatedText}}</span>
+    <span class="mono" style="color:var(--mut)">Limit 62% · resets 14:00</span>
+    <button type="button" class="btn" onClick="{{toggle}}">{{themeLabel}}</button>
+    <a class="btn primary" href="NewTask.dc.html">+ New task</a>
+  </header>
+  <sc-if value="{{lost}}" hint-placeholder-val="{{false}}"><div role="alert" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 20px;background:var(--badbg);color:var(--bad);border-bottom:2px solid var(--bad)"><strong>Connection to swfactory lost.</strong><span style="flex:1 1 300px">This screen shows data from 11:16:04 and may be out of date. Retrying every 5 seconds. Actions are off.</span><button type="button" class="btn" onClick="{{retry}}">Retry now</button></div></sc-if>
+
+  <main id="main" style="padding:16px 20px 32px;display:flex;flex-direction:column;gap:12px">
+    <p><a href="Main.dc.html">Board</a> / <span class="mono">006-sync-json · fieldnotes-cli · branch factory/006-sync-json</span> · <a href="Audit.dc.html" onClick="{{history}}">History</a></p>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+      <h1 style="font-size:20px;font-weight:600">Add --json output to the sync command</h1>
+      <span class="chip {{statusKind}}">{{statusText}}</span>
+      <span style="color:var(--mut)">Low risk · round 2 of 3 · 6m in this stage</span>
+      <span style="flex:1"></span>
+      <sc-if value="{{running}}" hint-placeholder-val="{{true}}"><button type="button" class="btn" style="border-color:var(--bad);color:var(--bad)" onClick="{{askStop}}" disabled="{{busy}}">{{stopLabel}}</button></sc-if>
+    </div>
+    <sc-if value="{{confirming}}" hint-placeholder-val="{{false}}">
+      <div role="alertdialog" aria-label="Confirm stop" class="card" style="padding:12px;border:2px solid var(--bad);display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <span style="flex:1 1 300px"><strong>Stop 006-sync-json, Add --json output to the sync command?</strong><br><span class="mono">fieldnotes-cli · branch factory/006-sync-json</span><br>Both agents stop. Work stays on the branch and nothing is merged.</span>
+        <button type="button" class="btn" onClick="{{stop}}" disabled="{{busy}}">Stop task</button><button type="button" class="btn primary" onClick="{{keep}}">Keep running</button>
+      </div>
+    </sc-if>
+    <sc-if value="{{rq.pending}}" hint-placeholder-val="{{false}}"><p role="status" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span class="chip work">Pending</span>{{rq.what}}: waiting for swfactory to confirm.</p></sc-if>
+<sc-if value="{{rq.refused}}" hint-placeholder-val="{{false}}"><div role="alert" style="border:2px solid var(--bad);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;align-items:flex-start"><span class="chip bad">Refused by swfactory</span><strong>{{rq.what}} did not happen.</strong><span class="mono">{{rq.reason}}</span><button type="button" class="btn" onClick="{{rq.clear}}">Dismiss</button></div></sc-if>
+    <ol aria-label="Stages" style="display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0">
+      <sc-for list="{{stages}}" as="s" hint-placeholder-count="7">
+        <li class="card" style="flex:1 1 112px;min-width:0;padding:8px 10px;display:flex;flex-direction:column;gap:4px"><span class="chip {{s.kind}}" style="align-self:flex-start">{{s.state}}</span><strong>{{s.name}}</strong><span style="color:var(--mut);font-size:12px">{{s.note}}</span></li>
+      </sc-for>
+    </ol>
+    <section class="card" aria-label="Live activity">
+      <h2 class="ph">Live activity</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))">
+        <sc-for list="{{agents}}" as="a" hint-placeholder-count="4">
+          <div style="padding:10px 12px;border-right:1px solid var(--ln);display:flex;flex-direction:column;gap:6px">
+            <p style="display:flex;gap:8px;align-items:center"><span class="role" aria-hidden="true">{{a.code}}</span><strong style="flex:1">{{a.name}}</strong><span class="chip {{a.kind}}">{{a.state}}</span></p>
+            <ul class="plain" aria-live="polite">
+              <sc-for list="{{a.log}}" as="l" hint-placeholder-count="3"><li style="display:flex;gap:8px"><span class="mono" style="color:var(--mut)">{{l.t}}</span><span>{{l.m}}</span></li></sc-for>
+            </ul>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">
+      <section class="card" aria-label="Review verdicts" style="flex:1 1 360px;min-width:0">
+        <h2 class="ph">Review verdicts · round 2</h2>
+        <div style="padding:10px 12px;border-bottom:1px solid var(--ln);display:flex;justify-content:space-between"><strong>security</strong><span class="chip ok">pass</span></div>
+        <div style="padding:10px 12px;border-bottom:1px solid var(--ln);display:flex;flex-direction:column;gap:8px">
+          <p style="display:flex;justify-content:space-between"><strong>code</strong><span class="chip bad">changes</span></p>
+          <button type="button" class="btn" style="flex-direction:column;align-items:flex-start;text-align:left;font-weight:400" onClick="{{openOutput}}"><span class="mono">cli/output.py:14 · blocking</span><span><span class="mono">to_dict()</span> returns datetime objects, so <span class="mono">json.dumps</span> raises TypeError.</span></button>
+          <button type="button" class="btn" style="flex-direction:column;align-items:flex-start;text-align:left;font-weight:400" onClick="{{openSync}}"><span class="mono">cli/sync.py:47 · not blocking</span><span>Exit code is 0 even when files failed. Scripts using <span class="mono">--json</span> will miss it.</span></button>
+        </div>
+        <div style="padding:10px 12px;display:flex;justify-content:space-between"><strong>ux</strong><span class="chip idle">not required: no UI files</span></div>
+        <div style="padding:10px 12px;border-top:1px solid var(--ln);display:flex;justify-content:space-between"><strong>approver</strong><span class="chip idle">not run yet</span></div>
+        <p style="padding:0 12px 10px;color:var(--mut)">Round 1: 3 findings, all fixed.</p>
+      </section>
+      <section class="card" aria-label="Diff" style="flex:999 1 620px;min-width:0">
+        <div role="group" aria-label="Changed files" style="display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-bottom:1px solid var(--ln)">
+          <sc-for list="{{files}}" as="f" hint-placeholder-count="3"><button type="button" class="btn mono" aria-pressed="{{f.on}}" style="background:{{f.bg}}" onClick="{{f.pick}}">{{f.label}}</button></sc-for>
+        </div>
+        <div style="overflow-x:auto;padding:6px 0">
+          <div style="min-width:560px">
+            <sc-for list="{{lines}}" as="d" hint-placeholder-count="10">
+              <div>
+                <div class="mono {{d.cls}}" style="display:grid;grid-template-columns:40px 40px 18px minmax(0,1fr);white-space:pre;padding:1px 0"><span style="text-align:right;color:var(--mut)">{{d.o}}</span><span style="text-align:right;color:var(--mut)">{{d.n}}</span><span style="text-align:center">{{d.sign}}</span><span style="color:var(--ink)">{{d.code}}</span></div>
+                <sc-if value="{{d.hasNote}}" hint-placeholder-val="{{false}}"><div style="margin:4px 12px 6px 98px;padding:8px 10px;border:1px solid var(--bad);border-radius:6px"><strong>Code reviewer:</strong> {{d.note}}</div></sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <aside aria-label="Prototype controls" style="margin:0 20px 20px;padding:8px 12px;border:1px dashed var(--ctl);border-radius:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--mut)">
+    <strong>Prototype only</strong>
+    <span>swfactory replies:</span><button type="button" class="btn" aria-pressed="{{proto.accept}}" style="background:{{proto.acceptBg}}" onClick="{{proto.setAccept}}">Accept</button><button type="button" class="btn" aria-pressed="{{proto.refuse}}" style="background:{{proto.refuseBg}}" onClick="{{proto.setRefuse}}">Refuse</button>
+    <span style="margin-left:12px">Connection:</span><button type="button" class="btn" aria-pressed="{{proto.live}}" style="background:{{proto.liveBg}}" onClick="{{proto.setLive}}">Live</button><button type="button" class="btn" aria-pressed="{{proto.lost}}" style="background:{{proto.lostBg}}" onClick="{{proto.setLost}}">Lost</button>
+  </aside>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1360,"height":1280}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = Object.assign({ theme: null, req: null, reply2: 'accept', conn: 'live', age: 2 }, this.init ? this.init() : {}); }
+  componentDidMount() {
+    try { const t = localStorage.getItem('cb-theme'); if (t) this.setState({ theme: t }); } catch (e) {}
+    this.clock = setInterval(() => this.setState((s) => ({ age: s.conn === 'live' ? (s.age + 1) % 5 : s.age + 1 })), 1000);
+    if (this.mounted) this.mounted();
+  }
+  componentWillUnmount() { clearInterval(this.clock); clearTimeout(this.timer); }
+  busy() { return this.state.conn === 'lost' || !!(this.state.req && this.state.req.phase === 'pending'); }
+  label(key, idle) { const r = this.state.req; return r && r.key === key && r.phase === 'pending' ? 'Waiting for swfactory…' : idle; }
+  act(key, what, reason, ok) {
+    if (this.busy()) return;
+    this.setState({ req: { key, what, phase: 'pending' } });
+    this.timer = setTimeout(() => {
+      if (this.state.conn === 'lost') { this.setState({ req: { key, what, phase: 'refused', reason: 'no_reply: the connection dropped before swfactory answered. Check History before trying again.' } }); return; }
+      if (this.state.reply2 === 'refuse') { this.setState({ req: { key, what, phase: 'refused', reason } }); return; }
+      this.setState({ req: null }); ok();
+    }, 1400);
+  }
+  toHistory(task) { try { localStorage.setItem('cb-audit-task', task); } catch (e) {} }
+  renderVals() {
+    const s = this.state;
+    const theme = s.theme ?? this.props.theme ?? 'light';
+    const toggle = () => { const n = theme === 'dark' ? 'light' : 'dark'; try { localStorage.setItem('cb-theme', n); } catch (e) {} this.setState({ theme: n }); };
+    const lost = s.conn === 'lost', r = s.req || {};
+    const on = (v) => v ? 'var(--sf2)' : 'var(--sf)';
+    return Object.assign({ theme, toggle, themeLabel: theme === 'dark' ? 'Light theme' : 'Dark theme',
+      lost, busy: this.busy(),
+      liveKind: lost ? 'bad' : 'ok', liveText: lost ? 'Connection lost' : 'Live', updatedText: lost ? 'Last data 11:16:04 · ' + s.age + 's ago' : 'Updated ' + s.age + 's ago',
+      rq: { pending: r.phase === 'pending', refused: r.phase === 'refused', what: r.what, reason: r.reason, clear: () => this.setState({ req: null }) },
+      proto: { accept: s.reply2 === 'accept', refuse: s.reply2 === 'refuse', live: !lost, lost, acceptBg: on(s.reply2 === 'accept'), refuseBg: on(s.reply2 === 'refuse'), liveBg: on(!lost), lostBg: on(lost),
+        setAccept: () => this.setState({ reply2: 'accept', req: null }), setRefuse: () => this.setState({ reply2: 'refuse', req: null }),
+        setLive: () => this.setState({ conn: 'live', age: 0 }), setLost: () => this.setState({ conn: 'lost', age: 0 }) },
+      retry: () => this.setState({ conn: 'live', age: 0 })
+    }, this.view());
+  }
+  init() { return { file: 0, run: 'running' }; }
+  view() {
+    const run = this.state.run, stopped = run === 'stopped';
+    const L = (o, n, sign, code, note) => ({ o, n, sign, code, cls: sign === '+' ? 'ok' : sign === '−' ? 'bad' : '', note: note || '', hasNote: !!note });
+    const diffs = [
+      ['cli/sync.py', [L(40,40,' ','def sync(args, client):'), L(41,41,' ','    result = client.sync(args.path)'), L(42,'','−','    print(format_table(result))'), L('',42,'+','    if args.json:'), L('',43,'+','        print(json.dumps(to_dict(result)))'), L('',44,'+','    else:'), L('',45,'+','        print(format_table(result))'), L(43,46,' ',''), L(44,47,' ','    return 0', 'Return 1 when result.failed is not empty.')]],
+      ['cli/output.py', [L(9,9,' ','from dataclasses import asdict'), L(10,10,' ',''), L('',11,'+','def to_dict(result):'), L('',12,'+','    return {'), L('',13,'+','        "synced": len(result.synced),'), L('',14,'+','        "files": [asdict(f) for f in result.synced],', 'FileRecord.modified is a datetime. Convert with isoformat().'), L('',15,'+','    }')]],
+      ['tests/test_sync_json.py', [L('',1,'+','def test_json_output_parses(run_cli):'), L('',2,'+','    out = run_cli("sync", "--json")'), L('',3,'+','    assert json.loads(out.stdout)["synced"] == 0')]]
+    ];
+    const i = this.state.file;
+    const agent = (code, name, kind, state, log) => ({ code, name, kind: stopped && kind === 'work' ? 'bad' : kind, state: stopped && kind === 'work' ? 'Stopped' : state, log: log.map(([t, m]) => ({ t, m })) });
+    const st = (name, kind, state, note) => ({ name, kind, state, note });
+    return {
+      running: run === 'running', confirming: run === 'confirm',
+      statusKind: stopped ? 'bad' : 'work', statusText: stopped ? 'Stopped by you' : 'In review',
+      stopLabel: this.label('stop', '■ Stop task'), history: () => this.toHistory('006-sync-json'),
+      askStop: () => this.setState({ run: 'confirm', req: null }), stop: () => { this.setState({ run: 'running' }); this.act('stop', 'Stop 006-sync-json', 'Ravi Mehta’s session holds 006-sync-json since 11:05. Only that session can stop it.', () => this.setState({ run: 'stopped' })); }, keep: () => this.setState({ run: 'running' }),
+      openSync: () => this.setState({ file: 0 }), openOutput: () => this.setState({ file: 1 }),
+      stages: [st('Spec', 'ok', 'Done', 'You approved'), st('Build', 'ok', 'Done', '4m 10s'), st('Review 1', 'ok', 'Done', '3 findings'), st('Fix', 'ok', 'Done', '2m 45s'), st('Review 2', stopped ? 'bad' : 'work', stopped ? 'Stopped' : 'Now', '2 findings so far'), st('Approver', 'idle', 'Next', ''), st('Merge', 'idle', 'Later', 'Your call')],
+      agents: [
+        agent('LD', 'Lead', 'idle', 'Idle', [['11:02', 'Split into 2 steps'], ['11:04', 'Spec approved']]),
+        agent('BD', 'Builder', 'work', 'Fixing', [['11:15', 'Read finding output.py:14'], ['11:16', 'Editing cli/output.py'], ['11:16', 'Running pytest -q']]),
+        agent('SE', 'Security', 'ok', 'pass', [['11:13', 'Checked 3 files'], ['11:13', 'No secrets in output']]),
+        agent('CR', 'Code', 'work', 'Reviewing', [['11:14', 'Posted 2 findings'], ['11:16', 'Reading tests/test_sync_json.py']])
+      ],
+      files: diffs.map((d, k) => ({ label: d[0], on: k === i, bg: k === i ? 'var(--sf2)' : 'var(--sf)', pick: () => this.setState({ file: k }) })),
+      lines: diffs[i][1]
+    };
+  }
+
+}
+</script>
+</body>
+</html>
