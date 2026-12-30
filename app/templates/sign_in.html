@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Crewboard: Sign in{% endblock %}
+{% block main %}
+<section class="card">
+  <h1><svg width="24" height="24" viewBox="0 0 18 18" aria-hidden="true"><path d="M1 2h16v3.5H1zM1 7.25h11v3.5H1zM1 12.5h6V16H1z" fill="currentColor"></path></svg>Crewboard</h1>
+  {% if state == "ended" %}
+  <p role="status" class="message"><span class="chip need">Session ended</span>Sign in again to continue.</p>
+  {% elif state == "out" %}
+  <p role="status" class="message"><span class="chip idle">Signed out</span>You have signed out.</p>
+  {% endif %}
+  <form id="sign-in" method="post" action="/sign-in" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf }}" autocomplete="off">
+    <div class="field">
+      <label for="token">Access token</label>
+      <input id="token" name="token" type="password" autocomplete="off" aria-invalid="{{ 'true' if state == 'wrong' else 'false' }}" aria-describedby="hint">
+      {% if state == "wrong" %}
+      <p role="alert" class="message"><span class="chip bad">Wrong token</span>Copy it again and retry.</p>
+      {% endif %}
+    </div>
+    <button class="btn primary" autocomplete="off" disabled>Sign in</button>
+    <p id="hint">Find the token in the terminal where you started Crewboard.</p>
+  </form>
+</section>
+{% endblock %}
