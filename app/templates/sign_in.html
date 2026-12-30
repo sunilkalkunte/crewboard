@@ -12,12 +12,12 @@
     <input type="hidden" name="csrf" value="{{ csrf }}" autocomplete="off">
     <div class="field">
       <label for="token">Access token</label>
-      <input id="token" name="token" type="password" autocomplete="off" aria-invalid="{{ 'true' if state == 'wrong' else 'false' }}" aria-describedby="hint">
+      <input id="token" name="token" type="password" autocomplete="off" aria-invalid="{{ 'true' if state == 'wrong' else 'false' }}" aria-describedby="{{ 'wrong hint' if state == 'wrong' else 'hint' }}"{{ ' autofocus' if state == 'wrong' }}>
       {% if state == "wrong" %}
-      <p role="alert" class="message"><span class="chip bad">Wrong token</span>Copy it again and retry.</p>
+      <p role="alert" id="wrong" class="message"><span class="chip bad">Wrong token</span>Copy it again and retry.</p>
       {% endif %}
     </div>
-    <button class="btn primary" autocomplete="off" disabled>Sign in</button>
+    <button class="btn primary" autocomplete="off">Sign in</button>
     <p id="hint">Find the token in the terminal where you started Crewboard.</p>
   </form>
 </section>

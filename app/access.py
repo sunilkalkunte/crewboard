@@ -71,8 +71,8 @@ class Access:
             return
         signing_in = request.scope["path"] == SIGN_IN
         expected = self.sign_in_csrf if signing_in else self.session_csrf(request)
-        # No files, because a large one would be written to disk.
-        form = await request.form(max_files=0)
+        # No files, because a large one would be written to disk. The forms here are small.
+        form = await request.form(max_files=0, max_fields=4, max_part_size=4096)
         if expected is None or not same(form.get("csrf"), expected):
             raise HTTPException(403, STALE)
 

@@ -197,7 +197,11 @@ def test_empty_state(client: TestClient) -> None:
     page = client.get("/sign-in").text
     assert shown(page) == []
     assert 'type="password" autocomplete="off" aria-invalid="false"' in page
-    assert re.search(r"<button[^>]* disabled>Sign in</button>", page)
+    assert 'aria-describedby="hint">' in page
+    assert "autofocus" not in page
+    # Enabled, so that sign-in works without the script, which disables it while empty.
+    button = re.search(r"<button[^>]*>Sign in</button>", page)
+    assert button and "disabled" not in button[0]
     assert "Find the token in the terminal where you started Crewboard." in page
 
 
@@ -218,7 +222,8 @@ def test_wrong_token_state(client: TestClient, cookie: str | None) -> None:
     page = client.get(sign_in(client, "typed-text").headers["location"]).text
     assert shown(page) == ["Wrong token"]
     assert re.search(r'<p role="alert".*Copy it again and retry\.', page)
-    assert 'aria-invalid="true"' in page
+    assert 'aria-invalid="true" aria-describedby="wrong hint" autofocus>' in page
+    assert '<p role="alert" id="wrong"' in page
     assert "typed-text" not in page
 
 
@@ -262,6 +267,29 @@ def test_a_cross_site_token_is_needed(client: TestClient, token: str | None) -> 
 
     sign_in(client)
     assert client.post("/sign-out", data=data).status_code == 403
+    assert signed_in(client)
+
+
+@pytest.mark.parametrize("multipart", [False, True])
+@pytest.mark.parametrize(
+    "extra", [{"extra": "x" * 5000}, {f"extra{n}": "x" for n in range(5)}], ids=["size", "count"]
+)
+def test_oversized_requests_are_refused(
+    client: TestClient, extra: dict[str, str], multipart: bool
+) -> None:
+    def post(path: str, data: dict[str, str]) -> int:
+        if multipart:
+            parts = {name: (None, value) for name, value in data.items()}
+            return client.post(path, files=parts).status_code
+        return client.post(path, data=data).status_code
+
+    data = {"csrf": csrf(client), "token": TOKEN}
+    assert post("/sign-in", data | extra) == 400
+    assert not signed_in(client)
+
+    assert post("/sign-in", data) == 303
+    assert signed_in(client)
+    assert post("/sign-out", {"csrf": csrf(client, "/")} | extra) == 400
     assert signed_in(client)
 
 

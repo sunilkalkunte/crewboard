@@ -46,6 +46,9 @@ class Running:
 
     def stop(self) -> str:
         self.process.terminate()
+        with contextlib.suppress(OSError):  # how Linux reports the end
+            while data := os.read(self.terminal, 4096):
+                self.printed += data.decode()
         errors = self.process.communicate(timeout=10)[1]
         os.close(self.terminal)
         return errors
@@ -103,6 +106,8 @@ def test_sign_in_and_restart(start: Callable[..., Running], port: int) -> None:
         assert "Dana &lt;Okafor&gt;" in client.get("/").text
         client.get("/sign-in", params={"token": token})
         assert token not in first.stop()
+        assert first.printed.count(token) == 1
+        assert f"Access token: {token}" in first.printed.splitlines()
 
         second = start("--port", str(port))
         assert second.token() != token
@@ -188,6 +193,16 @@ def test_a_name_is_needed(
     assert "git config --global user.name" in refused(start("--port", str(port)))
 
 
+def test_an_error_from_git_is_shown(
+    start: Callable[..., Running], port: int, tmp_path: Path
+) -> None:
+    config = tmp_path / "gitconfig"
+    config.write_text("[user\n")
+    errors = refused(start("--port", str(port)))
+    assert str(config) in errors
+    assert "git has none" not in errors
+
+
 def test_git_is_needed(start: Callable[..., Running], port: int, tmp_path: Path) -> None:
     assert "Install git" in refused(start("--port", str(port), PATH=str(tmp_path)))
 
@@ -201,3 +216,8 @@ def test_a_busy_port(start: Callable[..., Running]) -> None:
 @pytest.mark.parametrize("port", ["0", "-1", "65536", "http", "", "80.5", "9" * 5000, "0000199999"])
 def test_not_a_port(start: Callable[..., Running], port: str) -> None:
     assert "is not a port number" in refused(start(f"--port={port}"))
+
+
+@pytest.mark.parametrize("port", ["80", "00080"])
+def test_port_80_is_refused(start: Callable[..., Running], port: str) -> None:
+    assert "port 80 does not work" in refused(start("--port", port))

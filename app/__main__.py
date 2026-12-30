@@ -16,6 +16,9 @@ ADDRESS = "127.0.0.1"
 def port_number(text: str) -> int:
     if not (text.isascii() and text.isdigit() and len(text) <= 5 and 1 <= int(text) <= 65535):
         raise argparse.ArgumentTypeError(f"{text!r} is not a port number from 1 to 65535")
+    if int(text) == 80:
+        # Browsers leave ":80" out of Host and Origin, so every request would be refused.
+        raise argparse.ArgumentTypeError("port 80 does not work with Crewboard, choose another")
     return int(text)
 
 
@@ -29,8 +32,10 @@ def read_person() -> str:
         sys.exit(f"Crewboard cannot run git to read your name: {error}. Install git and try again.")
     name = result.stdout.strip()
     if result.returncode or not name:
+        said = result.stderr.strip()
+        problem = f"git reported a problem:\n{said}\nFix it, or set" if said else "git has none. Set"
         sys.exit(
-            "Crewboard needs your name, and git has none. Set it and try again:\n"
+            f"Crewboard needs your name, and {problem} your name and try again:\n"
             '  git config --global user.name "Your Name"'
         )
     return name
