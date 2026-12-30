@@ -171,6 +171,15 @@ def test_output_must_be_a_terminal(env: dict[str, str], port: int) -> None:
     assert "only starts when its output is a terminal" in result.stderr
 
 
+def test_output_must_not_be_closed(env: dict[str, str], port: int) -> None:
+    command = ["sh", "-c", 'exec "$0" -m app --port "$1" >&-', sys.executable, str(port)]
+    result = subprocess.run(
+        command, check=False, cwd=ROOT, env=env, capture_output=True, text=True, timeout=10
+    )
+    assert result.returncode != 0
+    assert "only starts when its output is a terminal" in result.stderr
+
+
 @pytest.mark.parametrize("config", ["", "[user]\n\tname =\n", '[user]\n\tname = "  "\n'])
 def test_a_name_is_needed(
     start: Callable[..., Running], port: int, tmp_path: Path, config: str
@@ -189,6 +198,6 @@ def test_a_busy_port(start: Callable[..., Running]) -> None:
         assert f"cannot use port {port}" in refused(start("--port", str(port)))
 
 
-@pytest.mark.parametrize("port", ["0", "-1", "65536", "http", "", "80.5", "9" * 5000])
+@pytest.mark.parametrize("port", ["0", "-1", "65536", "http", "", "80.5", "9" * 5000, "0000199999"])
 def test_not_a_port(start: Callable[..., Running], port: str) -> None:
     assert "is not a port number" in refused(start(f"--port={port}"))

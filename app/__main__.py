@@ -14,7 +14,7 @@ ADDRESS = "127.0.0.1"
 
 
 def port_number(text: str) -> int:
-    if not (text.isascii() and text.isdigit() and 1 <= int(text[:6]) <= 65535):
+    if not (text.isascii() and text.isdigit() and len(text) <= 5 and 1 <= int(text) <= 65535):
         raise argparse.ArgumentTypeError(f"{text!r} is not a port number from 1 to 65535")
     return int(text)
 
@@ -40,7 +40,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app", description="Start Crewboard.")
     parser.add_argument("--port", type=port_number, default=8765, help="default: 8765")
     port = parser.parse_args().port
-    if not sys.stdout.isatty():
+    if sys.stdout is None or not sys.stdout.isatty():
         sys.exit(
             "Crewboard prints a secret access token, so it only starts when its output is a "
             "terminal. Run it without redirecting the output."
