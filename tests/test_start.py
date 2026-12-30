@@ -5,6 +5,7 @@ import os
 import pty
 import re
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -58,7 +59,8 @@ class Running:
 def env(tmp_path: Path) -> dict[str, str]:
     config = tmp_path / "gitconfig"
     config.write_text("[user]\n\tname = Dana <Okafor>\n")
-    return os.environ | {"GIT_CONFIG_GLOBAL": str(config)}
+    data = str(tmp_path / "crewboard-data")
+    return os.environ | {"GIT_CONFIG_GLOBAL": str(config), "CREWBOARD_DATA_DIR": data}
 
 
 @pytest.fixture
@@ -221,3 +223,70 @@ def test_not_a_port(start: Callable[..., Running], port: str) -> None:
 @pytest.mark.parametrize("port", ["80", "00080"])
 def test_port_80_is_refused(start: Callable[..., Running], port: str) -> None:
     assert "port 80 does not work" in refused(start("--port", port))
+
+
+# F03: AC-14, AC-15
+
+
+def test_repos_survive_a_restart(
+    start: Callable[..., Running], port: int, tmp_path: Path
+) -> None:
+    repo = tmp_path / "ledger-web"
+    (repo / ".git").mkdir(parents=True)
+    first = start("--port", str(port))
+    with contextlib.closing(sign_in(port, first.token())) as client:
+        found = re.search(r'name="csrf" value="([^"]+)"', client.get("/projects/add").text)
+        assert found
+        client.post("/projects/add", data={"csrf": found[1], "path": str(repo)})
+        assert str(repo) not in first.stop() + first.printed
+    second = start("--port", str(port))
+    with contextlib.closing(sign_in(port, second.token())) as client:
+        assert str(repo) in client.get("/projects").text
+
+
+def test_without_a_data_folder_the_default_is_in_the_home_folder(
+    start: Callable[..., Running], port: int, tmp_path: Path
+) -> None:
+    start("--port", str(port), CREWBOARD_DATA_DIR="", HOME=str(tmp_path)).token()
+    assert (tmp_path / ".crewboard/crewboard.db").is_file()
+
+
+@pytest.mark.parametrize("folder", ["data", "./data", "~/data", " "])
+def test_a_relative_data_folder(start: Callable[..., Running], port: int, folder: str) -> None:
+    errors = refused(start("--port", str(port), CREWBOARD_DATA_DIR=folder))
+    assert "CREWBOARD_DATA_DIR" in errors and "full path" in errors
+    assert not (ROOT / folder).exists()
+
+
+@pytest.mark.parametrize("broken", ["file", "below a file", "locked", "text", "folder"])
+def test_a_data_folder_that_cannot_be_used(
+    start: Callable[..., Running], port: int, tmp_path: Path, broken: str
+) -> None:
+    data = tmp_path / "broken"
+    if broken in ("file", "below a file"):
+        data.write_text("")
+        data = data / "data" if broken == "below a file" else data
+    else:
+        data.mkdir()
+    if broken == "locked":
+        data.chmod(0o500)
+    elif broken == "text":
+        (data / "crewboard.db").write_text("This is not a database. " * 50)
+    elif broken == "folder":
+        (data / "crewboard.db").mkdir()
+    errors = refused(start("--port", str(port), CREWBOARD_DATA_DIR=str(data)))
+    assert "cannot use its database" in errors and str(data) in errors
+
+
+def test_a_newer_database_is_refused_and_not_changed(
+    start: Callable[..., Running], port: int, tmp_path: Path
+) -> None:
+    file = tmp_path / "crewboard-data/crewboard.db"
+    file.parent.mkdir()
+    with contextlib.closing(sqlite3.connect(file)) as db:
+        db.execute("PRAGMA user_version = 2")
+    file.chmod(0o644)
+    before = (file.read_bytes(), file.stat().st_mode, file.stat().st_mtime_ns)
+    assert "newer version of Crewboard" in refused(start("--port", str(port)))
+    assert (file.read_bytes(), file.stat().st_mode, file.stat().st_mtime_ns) == before
+    assert list(file.parent.iterdir()) == [file]

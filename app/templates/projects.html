@@ -1,0 +1,21 @@
+{% extends "shell.html" %}
+{% block main %}
+<h1>{{ screen }}</h1>
+{% if not repos %}
+{% include "first_run.html" %}
+{% endif %}
+<section class="card repos">
+  <h2 class="ph">Repositories</h2>
+  {% if repos %}
+  <ul class="plain">
+    {% for repo in repos %}
+    <li>
+      <div><strong class="repo-name">{{ repo.name }}</strong><br><span class="mono repo-path">{{ repo.path }}</span></div>
+      <a class="btn" href="/projects/{{ repo.id }}/remove" aria-label="Remove {{ repo.name }}, {{ repo.path }}">Remove</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p><a class="btn" href="/projects/add">+ Add repository</a></p>
+</section>
+{% endblock %}

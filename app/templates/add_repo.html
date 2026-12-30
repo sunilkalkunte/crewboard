@@ -1,0 +1,20 @@
+{% extends "shell.html" %}
+{% block title %}Add repository{% endblock %}
+{% block main %}
+<h1>Add repository</h1>
+<form class="card repo-form" method="post" action="/projects/add">
+  <input type="hidden" name="csrf" value="{{ csrf }}" autocomplete="off">
+  <div class="field">
+    <label for="path">Path to the repository</label>
+    <input id="path" name="path" type="text" value="{{ typed }}" autocomplete="off" spellcheck="false" aria-invalid="{{ 'true' if error else 'false' }}" aria-describedby="{{ 'path-error path-hint' if error else 'path-hint' }}"{{ ' autofocus' if error }}>
+    {% if error %}
+    <p role="alert" id="path-error" class="message"><span class="chip bad">Not added</span>{{ error }}</p>
+    {% endif %}
+    <p id="path-hint">Enter a full path, or one that starts with ~ for your home folder.</p>
+  </div>
+  <div class="actions">
+    <button class="btn primary">Add repository</button>
+    <a class="btn" href="/projects">Cancel</a>
+  </div>
+</form>
+{% endblock %}
