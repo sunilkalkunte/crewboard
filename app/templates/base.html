@@ -3,13 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}{% endblock %}</title>
+<title>Crewboard: {% block title %}{% endblock %}</title>
+<script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/crewboard.css">
 <script src="/static/crewboard.js" defer></script>
 </head>
 <body>
-<main>
-{% block main %}{% endblock %}
-</main>
+{% block body %}{% endblock %}
 </body>
 </html>
