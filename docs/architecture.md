@@ -38,9 +38,27 @@ Files in the repos are the source of truth for tasks. Crewboard does not copy th
 | Table | Columns | Added by |
 | --- | --- | --- |
 | `repos` | id, name, path (resolved, unique), added_at, added_by | F03 |
-| `actions` | id, at, person, repo_id, task_id, action, result, reason | F03 (register, remove); extended by F18 onwards |
+| `actions` | id, at, person, repo_id, repo_name, repo_path, task_id, action, result, reason | F03 (register, remove); extended by F18 onwards |
 
-The schema version is kept in `PRAGMA user_version`. The database lives outside every registered repo. 
+The schema version is kept in `PRAGMA user_version`.
+
+The database is `~/.crewboard/crewboard.db`, readable only by the user who runs Crewboard. The environment variable `CREWBOARD_DATA_DIR` moves the folder; tests use it to stay away from real data. The database lives outside every registered repo, so a repo that contains its folder is refused.
+
+Each action record keeps the repo's name and path, so history can still name a removed repo. Repo ids are never reused. Only successful adds and removes are recorded, not refused attempts.
+
+### Registering and removing repos
+
+The design does not draw these, so they are decided here.
+
+- "+ Add repository" on Projects leads to a labelled path field, which takes an absolute path or one starting with `~`.
+- A missing path, a path that is not a Git repository and an already registered repo are reported next to the field, and the typed path is kept.
+- Each repo has a "Remove" control that opens a separate confirmation page. It names the repo and path, says that no files are deleted, and offers Cancel and Remove.
+- These are plain forms, with no new JavaScript.
+
+While no repo is registered, Board (`/`) and Projects show the design's first-run panel. Its heading, first paragraph and step 1 are as drawn. Steps 2 and 3 read "Check its test command in factory.config.json" and "Set the protected paths in factory.config.json", because Crewboard cannot do either. "Choose a repository" leads to the add field on Projects.
+
+In F03, Projects shows only the list of repos (folder name and path), add and remove. Settings stay with F27, and the installed version and "Setup needed" state with F04, so a repo without swfactory can be added.
+
 ### Sign-in
 
 1. At start, Crewboard creates a random token and prints it, not through logging. If output is not a terminal, it does not start and says why, so the token cannot land in a log file.
