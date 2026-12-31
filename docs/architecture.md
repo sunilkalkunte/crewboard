@@ -1,6 +1,6 @@
 # Crewboard architecture
 
-Based on swfactory `1f04641` (plugin 0.1.0). Gap numbers (G1, G2, …) refer to [swfactory-gaps.md](swfactory-gaps.md).
+Based on swfactory `cc5b536` (plugin 0.1.0). Gap numbers (G1, G2, …) refer to [swfactory-gaps.md](swfactory-gaps.md).
 
 ## Components
 
@@ -15,7 +15,7 @@ One Python process on 127.0.0.1, serving one person's browser.
 | web | FastAPI routes, Jinja templates, plain CSS, HTMX fragments | F01, F02 |
 | access | Binds to 127.0.0.1, checks the `Host` header, Sign in screen, token, session, sign out, cross-site request protection, the person's name | F01 |
 | store | SQLite: registered repos and Crewboard's own actions | F03 |
-| reader | The only code that touches a registered repo. Opens the permitted files, validates them, returns typed records or a named problem | F05 |
+| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04 (minimal), F05 |
 | views | Turns records into board, task, inbox, audit and metrics data | F06 onwards |
 | live | Watches the permitted files for changes and tells the browser over SSE which panel to fetch again | F07 |
 | control | Calls swfactory's control interface and shows accepted or refused. Not started until swfactory ships it | F17 |
@@ -28,6 +28,22 @@ One Python process on 127.0.0.1, serving one person's browser.
 - `status.json` and each event line carry `version`. Refuse a version other than `1` and say so.
 - A missing file is normal. A broken file, or a partial last line in `events.jsonl`, is shown as a problem and does not break the page.
 - Everything read is text to escape. Nothing from a repo is rendered as HTML, run, or passed to a shell.
+
+### Setup and version check (F04)
+
+F04 adds a minimal safe reader for `factory.config.json`, the status files and the event log. It checks only that the config is readable and what the format version is. It follows the reader rules above; F05 extends it with full records and reporting of broken files.
+
+The design does not draw all of these, so they are decided here.
+
+| Found in a repo | Chip | Text | Button |
+| --- | --- | --- | --- |
+| No `factory.config.json` | Setup needed | As drawn | Check again |
+| A config that cannot be read (invalid JSON, not a regular file, too large, a link leading outside the repo) | Setup needed | "<repo>: factory.config.json cannot be read". "Fix the file in the repository, then check again." | Check again |
+| The repo folder is gone | Folder not found | "Crewboard cannot find this folder. Restore it, or remove the repository." | left to the F04 spec |
+| A status or event file with a readable `version` other than 1 | Update Crewboard | "This swfactory is newer than Crewboard supports". "Crewboard reads file format version 1. A file in this repository uses another version." "Update Crewboard, then check again." | Check again |
+| A status or event file whose version cannot be determined | none | "Some swfactory files could not be checked." | none |
+
+A missing status or event file is normal. The installed swfactory version is shown as unknown, and the too-old state is not built (G8). "All actions are off" is left out of the too-new state, because there are no swfactory actions yet.
 
 ## Data model
 
@@ -72,12 +88,12 @@ In F03, Projects shows only the list of repos (folder name and path), add and re
 | Record | File | Fields used |
 | --- | --- | --- |
 | Task status | `.factory/<id>/status.json` | state, risk, round, branch, commit, checks (name, exit code), verdicts (counts), changed_lines, reasons, ci, pr, updated |
-| Event | `.factory/events.jsonl` | time, task, actor, model, commit, action, result |
+| Event | `.factory/events.jsonl` | time, task, actor, model, commit, action (`merge` included), result |
 | Spec | `.factory/<id>/spec.md` | front matter; title; Requirement, Summary, Acceptance criteria, Out of scope, UI, Risk, Size, Decisions, Open questions |
 | Verdict | `.factory/<id>/round-<n>/<reviewer>.json` | reviewer, sha, verdict, summary, findings (severity, file, line, message), criteria (id, met, evidence) |
 | Checks | `.factory/<id>/round-<n>/checks.json` | sha, base, passed, changed_lines, results (name, command, exit_code, output) |
 | Diff | `.factory/<id>/round-<n>/diff.patch` | changed files and lines |
-| Config | `factory.config.json` | commands, models, limits, pr, protected_paths, reviewers, ui_paths |
+| Config | `factory.config.json` | commands, models, limits, pr, auto_merge, preview, protected_paths, reviewers, ui_paths |
 
 Not permitted, although swfactory writes them: `result.json`, `run.json`, `approval.json`, and git itself. The only other access to a repo is a check that `.git` exists.
 
@@ -96,11 +112,12 @@ Not permitted, although swfactory writes them: `result.json`, `run.json`, `appro
 | `awaiting_approval` | Waiting on you | Approve spec |
 | `would_merge` | Waiting on you | Ready to merge |
 | `needs_human` | Waiting on you | Needs human |
-| none | Done | Nothing can reach this column (G1) |
+| `merged` | Done | Merged |
 
 Consequences to keep visible in the UI:
 
-- A task merged by hand stays in **Waiting on you**, because nothing records the merge (G1).
+- Only auto-merge records a merge, so **Done** holds auto-merged tasks only (G1, partly filled). A task merged by hand stays in **Waiting on you**.
+- A change that is escalated or high risk is merged by hand, so it never reaches Done.
 - A state is the last thing recorded. A stopped or crashed build keeps showing `building` or `checking`, so cards show the age of `updated` (G14).
 - There is no task before its spec exists, so a queued goal cannot be shown (G2).
 
@@ -109,13 +126,13 @@ Consequences to keep visible in the UI:
 | Screen | Data | Actions | What is missing |
 | --- | --- | --- | --- |
 | Sign in | Crewboard's token and session | Sign in, sign out | Nothing |
-| Board | status.json of every task; title from spec.md; repo name from the registry | Open a task | Done column, agent strip, "Medium" risk (G1, G6, G15) |
+| Board | status.json of every task; title from spec.md; repo name from the registry | Open a task | Hand merges in Done, agent strip, "Medium" risk (G1, G6, G15) |
 | Task detail | status.json, that task's events, verdict, checks and diff files of each round | Start, stop (Release 3) | Agent activity (G6) |
 | Spec approval | spec.md, status.json | Approve, send back (Release 2) | Files likely to change, required verdicts (G9) |
 | Inbox | Queue and badge: `needs_human`. "Also waiting": `awaiting_approval` and `would_merge` | Answer (Release 2) | Questions (G5) |
 | Merge review | spec.md, status.json, approver.json and other verdicts, factory.config.json | Merge, send back (Release 3) | Gate conditions, merge (G10) |
-| Audit | events.jsonl of every repo, plus Crewboard's `actions` | Filter, export | Names of people, merges (G1, G7) |
-| Metrics | Events and status of one repo | Filter, list the tasks counted | Merge data (G1, G11) |
+| Audit | events.jsonl of every repo, plus Crewboard's `actions` | Filter, export | Names of people, hand merges (G1, G7) |
+| Metrics | Events and status of one repo | Filter, list the tasks counted | Hand merge data, other metrics fields (G1, G11) |
 | Projects | Registry, factory.config.json | Add, remove, check again | Installed version, changing settings (G8, G12) |
 | New task | Registry | Start a task (Release 3) | Control interface |
 
@@ -124,6 +141,8 @@ Consequences to keep visible in the UI:
 - Stages on Task detail are inferred: `spec_written` and `approval` (Spec), `build_started` (Build), `checks_started` through `verdict` (Review n, counted by `checks_started` events), the gap to the next `checks_started` (Fix), the `approver` verdict, then `gate`.
 - The builder writes no event of its own. `model` is the model the config asks for, not one confirmed to have run.
 - The approval hook runs while the spec still says `draft`. Expect `approval` by `person`, result `recorded`, with status still `awaiting_approval`, followed by `spec_written` by `session` when the skill changes the status line. A real edit after approval, which voids it, writes the same event, and the log cannot tell the two apart (G23). Audit says "Spec file changed (by session)" for both.
+- A `merge` event by `publish` has the result `merged` or `not merged`. After `not merged` the state stays `would_merge`, and the reasons are not saved.
+- When the builder says it was unsure, the gate now records that in `reasons` (G19, partly filled). "3 rounds are used up" is still not recorded.
 - Show a verdict as current only when its `sha` equals `status.commit`. Older ones are history.
 - Crewboard never computes a gate result, checks an approval hash or applies an escalation rule. It shows what swfactory recorded.
 
@@ -133,10 +152,10 @@ Consequences to keep visible in the UI:
 | --- | --- | --- |
 | Register, remove a repo | Crewboard's own database; the repo is not touched | Now (F03) |
 | Approve, send back, answer, stop, start, create a task | swfactory's control script (PLAN.md step 4, part 2) | When built |
-| Merge | swfactory's merge script (step 4, part 3). Needs `"pr": true`. No override | When built |
+| Merge | swfactory's merge script. It is built, but only `publish.py` calls it, for auto-merge; it has no command of its own. No override | Not available to Crewboard |
 | Change settings | No route, and none planned (G12) | Not available |
 
-Two things about the planned merge script affect how Crewboard is run. It refuses if Crewboard was started from inside Claude Code, so start Crewboard from your own terminal. It refuses a repo without `"pr": true`; this repository has `"pr": false`.
+With `"auto_merge": true` and `"pr": true`, as in this repository, swfactory merges a low risk change that passes every check, without asking. Crewboard only shows the result.
 
 ## Live updates
 
