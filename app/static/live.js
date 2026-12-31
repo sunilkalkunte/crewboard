@@ -1,11 +1,12 @@
-// Shows whether Crewboard is live, and keeps the Board up to date. A module, so its names are its own.
+// Shows whether Crewboard is live, and keeps the Board and Task detail up to date. A module, so its names are its own.
 const RETRY = 5000;
 const SILENCE = 10000;
 const REFRESH = 60000;
 const FIRST_RUN = ".first-run a"; // the only link in the Board without an id
-const [chip, age, back, main, board] = ["live", "age", "back", "main", "board"].map(
+const [chip, age, back, main, board, task] = ["live", "age", "back", "main", "board", "task"].map(
   (id) => document.getElementById(id),
 );
+const area = board ?? task; // what is replaced
 const banner = document.createElement("div");
 banner.className = "lost";
 banner.setAttribute("role", "alert");
@@ -54,7 +55,7 @@ function listen() {
   stream.onopen = () => {
     heard = Date.now();
     failed = false;
-    // The first completed check sets this to now. If it is slow, the Board does not wait for it.
+    // The first completed check sets this to now. If it is slow, the page does not wait for it.
     refreshAt = Math.min(refreshAt, heard + RETRY);
     restore();
   };
@@ -125,13 +126,13 @@ function showAge() {
 }
 
 async function refresh() {
-  if (!board || loading) return;
+  if (!area || loading) return;
   loading = true;
   refreshAt = Date.now() + REFRESH;
   kept = null;
   try {
-    const options = { source: board, target: board, swap: "innerHTML", select: "#board > *" };
-    await htmx.ajax("GET", "/", options);
+    const options = { source: area, target: area, swap: "innerHTML", select: `#${area.id} > *` };
+    await htmx.ajax("GET", location.pathname, options);
   } catch {}
   loading = false;
   if (!kept) {
@@ -140,20 +141,23 @@ async function refresh() {
   }
   // HTMX has put the focus back on an element with the same id, if there is one.
   if (kept.focus && document.activeElement === document.body) {
-    const link = kept.focus.matches(FIRST_RUN) && board.querySelector(FIRST_RUN);
+    const link = kept.focus.matches(FIRST_RUN) && area.querySelector(FIRST_RUN);
     (link || main).focus({ preventScroll: true });
   }
   document.getElementById("columns")?.scrollTo(kept.sideways, 0);
   scrollTo(kept.x, kept.y);
 }
 
-board?.addEventListener("htmx:beforeSwap", (event) => {
+area?.addEventListener("htmx:beforeSwap", (event) => {
   const { xhr } = event.detail;
   // Without a session, the request ends at Sign in.
-  event.detail.shouldSwap = xhr.status === 200 && new URL(xhr.responseURL).pathname === "/";
+  const here = new URL(xhr.responseURL).pathname === location.pathname;
+  event.detail.shouldSwap = here && xhr.status === 200;
+  // The next swap hides the note again.
+  if (task && here && xhr.status === 404) document.getElementById("stale").hidden = false;
   if (!event.detail.shouldSwap) return;
   kept = {
-    focus: board.contains(document.activeElement) && document.activeElement,
+    focus: area.contains(document.activeElement) && document.activeElement,
     sideways: document.getElementById("columns")?.scrollLeft ?? 0,
     x: scrollX,
     y: scrollY,

@@ -1,4 +1,4 @@
-"""Tells open pages that Crewboard is live, and that the Board may have changed."""
+"""Tells open pages that Crewboard is live, and that the tasks may have changed."""
 
 import asyncio
 from collections.abc import AsyncIterator, Callable

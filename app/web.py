@@ -16,8 +16,9 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from app.access import SIGN_IN, Access, Guard, same
+from app.detail import detail
 from app.live import Live
-from app.reader import Status, Task, check, titled_task
+from app.reader import check
 from app.store import Refused, Repo, Store
 from app.views import board
 
@@ -90,11 +91,11 @@ def create_app(
 
     @app.get("/repos/{repo_id}/tasks/{task_id}")
     async def task_page(request: Request, repo_id: str, task_id: str) -> Response:
-        found = await run_in_threadpool(titled_task, find(repo_id).path, task_id)
-        if not isinstance(found, Task) or not isinstance(found.status, Status):
+        found = await run_in_threadpool(detail, find(repo_id), task_id)
+        if not found:
             raise HTTPException(404)
-        title = found.title or task_id
-        return page(request, "task.html", BOARD, task_id=task_id, title=title)
+        # In another thread too, because a task can have very many events.
+        return await run_in_threadpool(page, request, "task.html", BOARD, task=found)
 
     @app.get(PROJECTS)
     async def projects(request: Request) -> Response:

@@ -22,7 +22,7 @@ Any added line in `requirements.txt` or `pyproject.toml` sends a change to you. 
 | Q5 | F07 | The banner says "Connection to Crewboard lost" |
 | Q6 | F09, F10 | Crewboard may read `round-<n>/diff.patch` and `checks.json` |
 | Q7 | F15 | Metrics shows first-round pass rate and escalation rate, as counts; the other three show "Data missing". A finished task has a `gate` event, dated by the latest one |
-| Q8 | F06 | Four columns as drawn. Done says it holds only merges made by swfactory, now that auto-merge records them |
+| Q8 | F06 | Four columns as drawn. Done reads "Holds merges swfactory has recorded. A merge made by hand stays in Waiting on you until swfactory records it." |
 | Q9 | F06, F12 | Empty states say "Nothing needs you." and "Nothing is escalated." |
 | Q10 | F03 | Crewboard may check that `.git` exists |
 
@@ -106,12 +106,12 @@ Risk: **high**, set in its spec, because this is the main trust boundary · Cont
 
 Known gaps in F05 as merged (PR #5).
 
-- Every line of `events.jsonl` is parsed on each call, so a 10 MiB file of very short broken lines can use a lot of CPU. See F08.
+- Closed in F08: every line of `events.jsonl` was parsed on each call. Now only the newest 120,000 lines are, and older ones are counted as skipped. The setup and version check on Projects still looks at every line.
 - A socket placed directly in `.factory` has no automated test.
 
 ### F06 Board with four columns, card details and empty state
 Screen: Board; States "Empty board".
-Risk: **high**, set in its spec, because it adds an untrusted read (`spec.md`), is the first screen to show repo content and changes `app/access.py` · Control: no · Blocked by: G1 (hand merges in Done), G6 (agent strip), G15 (medium risk) · Gate: no.
+Risk: **high**, set in its spec, because it adds an untrusted read (`spec.md`), is the first screen to show repo content and changes `app/access.py` · Control: no · Blocked by: G6 (agent strip), G15 (medium risk) · Gate: no.
 
 - AC-1: Tasks from every registered repo appear in the column given by the mapping in architecture.md.
 - AC-2: A card shows state chip, age, title, id, repo, round and risk (low or high).
@@ -120,34 +120,36 @@ Risk: **high**, set in its spec, because it adds an untrusted read (`spec.md`), 
 - AC-5: A task whose files cannot be read is shown as unreadable, not dropped.
 - AC-6: Titles and other repo text are escaped.
 - AC-7: A card opens Task detail.
-- AC-8: The Done column says that it holds only merges made by swfactory. A task merged by hand stays in Waiting on you.
+- AC-8: The Done column reads "Holds merges swfactory has recorded. A merge made by hand stays in Waiting on you until swfactory records it."
 - AC-9: No task action buttons (New task, Stop, Approve, Merge) are shown.
 
-Carried over from F05: the Board calls the reader off the event loop and never reads the event log. The limit on event lines is decided for F08 (see there).
+Carried over from F05: the Board calls the reader off the event loop and never reads the event log. The limit on event lines was built in F08.
 
 ### F07 Live updates, last updated time, lost connection
 Screen: all; States "Lost connection".
 Risk: **high**, set in its spec, because it changes the Content-Security-Policy in `app/access.py`, adds a long-lived signed-in route and a new way to reach "Session ended", and adds file watching to the reader, the main trust boundary · Control: no · Blocked by: nothing · Gate: **likely, reviewer's judgement** (authentication). It uses `EventSource` and the HTMX already pinned, so there is no new dependency.
 
-Only the Board's content updates in place. Projects keeps "Check again".
+The Board and, since F08, Task detail update in place. Projects keeps "Check again".
 
 - AC-1: With the Board open in a visible tab, a change to a repo, task folder, `status.json` or `spec.md` that it is built from appears within 5 seconds without a reload.
 - AC-2: The header of every signed-in page shows "Live" and the time since the last completed check, not since the last file change.
 - AC-3: When Crewboard cannot be reached, the banner says "Connection to Crewboard lost.", with the time of the last data and "Retry now". Adding and removing a repo are off until the connection returns.
-- AC-4: An update replaces the Board below its heading as one area and keeps focus and scroll positions. Other pages are never replaced, so typed text is kept.
+- AC-4: An update replaces the Board below its heading as one area and keeps focus and scroll positions. Task detail does the same (F08). Other pages are never replaced, so typed text is kept.
 - AC-5: The stream requires a signed-in session and ends with it. A tab whose session has ended goes to Sign in, which shows "Session ended".
 
 ### F08 Task detail: stage timeline and agent activity
 Screen: Task detail.
-Risk: **low** · Control: no · Blocked by: G6, G14 · Gate: no.
+Risk: **high**, set in its spec, because it changes `app/reader.py`, the main trust boundary, shows more untrusted repo content, and has in-place updates that largely only a person can confirm · Control: no · Blocked by: nothing for what was built. Live agent activity waits for G6, and whether a build still runs for G14 · Gate: no.
 
-- AC-1: The header shows breadcrumb, repo, branch, title, state, risk, round and time in stage.
-- AC-2: The stages Spec, Build, Review n, Fix, Approver and Merge are derived from events, with durations where both times exist.
-- AC-3: Activity lists that task's events by role. No log lines are invented.
-- AC-4: A task with no events still renders.
-- AC-5: "History" opens Audit filtered to the task (once F13 exists).
+- AC-1: The header shows breadcrumb, repo, branch, title, state, risk, round and time in stage. The time counts from the event that began the stage.
+- AC-2: The current stage comes from the state. The stages Spec, Build, Review n, Fix, Approver and Merge take what happened from events, with durations where both times are usable.
+- AC-3: Activity lists that task's recorded events by role. No log lines are invented, and it says that the builder records none. Live agent activity waits for G6.
+- AC-4: A task with no events still renders, and so does the header when the event log is refused.
+- AC-5: Only the newest 120,000 lines of `events.jsonl` are parsed. Skipped and unusable lines are counted and shown.
+- AC-6: The page updates in place, and keeps its last content with a note when the task can no longer be read.
+- AC-7: The Done column's note and the documents say how hand merges are recorded.
 
-Decided in F06, for the F08 spec: limit the event lines. Proposed rule: parse only the newest 120,000 lines of `events.jsonl`, and count and show the older lines as skipped.
+"History", which opens Audit filtered to the task, waits for F13.
 
 ### F09 Review verdicts, findings by file and line, check results
 Screen: Task detail.
@@ -425,7 +427,7 @@ Every screen, state and action in `design/project`, except the "Prototype only" 
 | Header, History link | F08, F13 |
 | "Stop task", confirmation, "Keep running", "Stopped by you" | F23 |
 | Stage timeline | F08 |
-| Live activity | F08, blocked (G6) |
+| Live activity | F08 (recorded events only); live agent activity blocked (G6) |
 | Review verdicts, findings, earlier rounds | F09 |
 | Finding opens its file | F10 |
 | Changed files, diff, inline reviewer note | F10 |

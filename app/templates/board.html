@@ -1,7 +1,6 @@
 {% extends "shell.html" %}
 {% block head %}
-<meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyEnabled":false,"timeout":30000}'>
-<script src="/static/htmx-2.0.11.min.js" defer></script>
+{% include "htmx.html" %}
 {{ super() }}
 {% endblock %}
 {% block main %}
@@ -29,7 +28,7 @@
   <section aria-label="{{ name }}">
     <h2 class="col-head">{{ name }} · {{ cards | length }}</h2>
     {% if name == "Done" %}
-    <p>Holds only merges made by swfactory. A task merged by hand stays in Waiting on you.</p>
+    <p>Holds merges swfactory has recorded. A merge made by hand stays in Waiting on you until swfactory records it.</p>
     {% endif %}
     {% for card in cards %}
     <a class="card task" id="task-{{ card.repo.id }}-{{ card.id }}" href="/repos/{{ card.repo.id }}/tasks/{{ card.id }}">
