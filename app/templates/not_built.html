@@ -1,9 +1,5 @@
 {% extends "shell.html" %}
 {% block main %}
 <h1>{{ screen }}</h1>
-{% if first_run %}
-{% include "first_run.html" %}
-{% else %}
 <p>This screen is not built yet.</p>
-{% endif %}
 {% endblock %}

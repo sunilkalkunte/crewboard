@@ -14,6 +14,9 @@ VERSION = 1
 SMALL = 1_048_576
 LARGE = 10_485_760
 TASK = re.compile("[a-z0-9][a-z0-9-]*")
+FRONT_MATTER = re.compile(r"---[ \t\r]*\n(.*?^---[ \t\r]*$)?", re.DOTALL | re.MULTILINE)
+TITLE = re.compile("^# (.*)", re.MULTILINE)
+LONGEST_TITLE = 200
 # O_PATH on Linux, and O_SEARCH on macOS, which Python does not name. Neither needs permission to
 # list the folder. With O_NOFOLLOW, a link is refused.
 FOLDER = getattr(os, "O_PATH", 0x40000000) | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -110,6 +113,13 @@ class EventLog(NamedTuple):
 class Records(NamedTuple):
     tasks: dict[str, Status | Missing | Problem] | Problem
     events: EventLog | Missing | Problem
+
+
+class Task(NamedTuple):
+    """A task as the Board shows it. The title is untrusted: escape it."""
+
+    status: Status | Missing | Problem
+    title: str | None = None  # None: spec.md gives none
 
 
 class Setup(NamedTuple):
@@ -255,6 +265,53 @@ def task(path: str, task_id: str) -> Status | Missing | Problem:
     if not TASK.fullmatch(task_id):
         return Problem(None, "invalid_id")
     return inside(path, lambda folder: status(folder, task_id), "missing")
+
+
+def board(path: str) -> dict[str, Task] | Problem:
+    """The tasks of the repository at a registered path, without its event log."""
+
+    def use(factory: int) -> dict[str, Task] | Problem:
+        found = tasks(factory)
+        if isinstance(found, Problem):
+            return found
+        titled = {name: with_title(factory, name, one) for name, one in found.items()}
+        return {name: one for name, one in titled.items() if one}
+
+    return inside(path, use, {})
+
+
+def titled_task(path: str, task_id: str) -> Task | Problem | None:
+    """One task as the Board shows it. None: there is no such task."""
+    if not TASK.fullmatch(task_id):
+        return Problem(None, "invalid_id")
+    return inside(
+        path, lambda folder: with_title(folder, task_id, status(folder, task_id)), None
+    )
+
+
+def with_title(factory: int, name: str, found: Status | Missing | Problem) -> Task | None:
+    """None: the folder holds neither a status.json nor a spec.md."""
+    if isinstance(found, Problem):
+        return Task(found)
+    try:
+        with below(factory, name) as folder:
+            if found == "missing":
+                return Task(found) if kind(folder, "spec.md") is not None else None
+            return Task(found, title(read(folder, "spec.md", SMALL)))
+    except (*BROKEN, UnicodeDecodeError):
+        return None if found == "missing" else Task(found)
+
+
+def title(spec: bytes) -> str | None:
+    text = spec.decode()
+    start = 0
+    if front_matter := FRONT_MATTER.match(text):
+        if front_matter[1] is None:  # it never ends
+            return None
+        start = front_matter.end()
+    line = TITLE.search(text, start)
+    found = line[1].strip() if line else ""
+    return f"{found[:LONGEST_TITLE]}…" if len(found) > LONGEST_TITLE else found or None
 
 
 def inside[T](path: str, use: Callable[[int], T], missing: T) -> T | Problem:
