@@ -364,6 +364,24 @@ def test_failed_checks(client: TestClient, repo: Path) -> None:
     assert words(found)[2] == ("Review 1", DONE)
 
 
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [
+        ("awaiting_approval", [WAITING, NEXT, LATER, LATER, LATER, LATER, LATER]),
+        ("approved", [DONE, NEXT, LATER, LATER, LATER, LATER, LATER]),
+        ("building", [DONE, NOW, NEXT, LATER, LATER, LATER, LATER]),
+    ],
+)
+def test_rounds_of_an_earlier_build(
+    client: TestClient, repo: Path, state: str, expected: list[str]
+) -> None:
+    events = [spec(), built(), *checks(200, "a", "failed"), *checks(300, "b"),
+              verdict(320, "approver", "pass", "b"), gate(330), merge(340)]  # fmt: skip
+    found = show(client, repo, state, *events)
+    assert words(found) == list(zip(ROUND_NAMES, expected, strict=True))
+    assert notes(found) == {}
+
+
 def test_an_approval_does_not_end_a_spec_that_waits(client: TestClient, repo: Path) -> None:
     found = show(client, repo, "awaiting_approval", spec(), approval(), spec(70))
     assert stages(found)[0] == ("Spec", WAITING, "")

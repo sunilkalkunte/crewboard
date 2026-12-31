@@ -175,7 +175,7 @@ def placed(stage: Stage, distance: int, now: Chip, state: str) -> Stage:
     chip = stage.chip
     if distance == 0:
         chip = now
-    elif chip == UNRECORDED and distance > 0:
+    elif distance > 0:
         chip = NEXT if distance == 1 and now != NEXT else LATER
     elif chip == UNRECORDED and stage.recorded:
         chip = DONE
