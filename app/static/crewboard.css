@@ -81,9 +81,13 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 .first-run{padding:28px;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
 .first-run h2{font-size:17px}
 .first-run ol{padding-left:18px}
-.repos li{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--ln)}
+.repos li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--ln)}
 .repos li>div{flex:1;min-width:0}
 .repos>p{padding:10px 12px}
+.repos li>.state,.unchecked{flex:1 0 100%}
+.state{box-sizing:border-box;padding:14px;border:2px solid var(--bad);border-radius:8px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;overflow-wrap:anywhere}
+.state.needed{border-color:var(--need)}
+.state h3{font-size:13px}
 .repo-name,.repo-path{overflow-wrap:anywhere}
 .repo-path,#path-hint{color:var(--mut)}
 .repo-form{padding:28px;display:flex;flex-direction:column;gap:14px}
