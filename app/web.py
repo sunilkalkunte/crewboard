@@ -1,15 +1,22 @@
 """Crewboard's pages."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import (
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from app.access import SIGN_IN, Access, Guard, same
+from app.live import Live
 from app.reader import Status, Task, check, titled_task
 from app.store import Refused, Repo, Store
 from app.views import board
@@ -27,8 +34,15 @@ BOARD = "/"
 PROJECTS = "/projects"
 
 
-def create_app(port: int, token: str, person: str, store: Store) -> Guard:
+def create_app(
+    port: int,
+    token: str,
+    person: str,
+    store: Store,
+    stopping: Callable[[], bool] = lambda: False,
+) -> Guard:
     access = Access(port, token)
+    updates = Live(store)
     app = FastAPI(
         docs_url=None,
         redoc_url=None,
@@ -66,6 +80,13 @@ def create_app(port: int, token: str, person: str, store: Store) -> Guard:
         # In another thread, as on Projects.
         found = await run_in_threadpool(board, repos)
         return page(request, "board.html", BOARD, repos=repos, board=found)
+
+    @app.get("/live")
+    async def live(request: Request) -> Response:
+        def alive() -> bool:
+            return bool(access.session_csrf(request)) and not stopping()
+
+        return StreamingResponse(updates.events(alive), media_type="text/event-stream")
 
     @app.get("/repos/{repo_id}/tasks/{task_id}")
     async def task_page(request: Request, repo_id: str, task_id: str) -> Response:
@@ -118,7 +139,7 @@ def create_app(port: int, token: str, person: str, store: Store) -> Guard:
             state = "wrong"
         elif access.session_csrf(request):
             return RedirectResponse("/", 303)
-        elif access.cookie in request.cookies:
+        elif access.cookie in request.cookies or "ended" in request.query_params:
             state = "ended"
         else:
             state = "out" if "signed-out" in request.query_params else "empty"

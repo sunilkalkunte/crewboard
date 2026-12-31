@@ -371,6 +371,7 @@ def test_every_response_has_the_policy(client: TestClient) -> None:
             "style-src": "'self'",
             "img-src": "'self'",
             "font-src": "'self'",
+            "connect-src": "'self'",
             "form-action": "'self'",
             "base-uri": "'none'",
             "frame-ancestors": "'none'",

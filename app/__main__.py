@@ -73,16 +73,20 @@ def main() -> None:
         sys.exit(f"Crewboard cannot use port {port}: {error.strerror}. Try another with --port.")
 
     token = secrets.token_urlsafe(32)
+    # The streams of open pages never end on their own, so they ask whether Crewboard is stopping.
+    app = create_app(port, token, person, store, lambda: server.should_exit)
     config = uvicorn.Config(
-        create_app(port, token, person, store),
+        app,
         access_log=False,
         log_level="warning",
         proxy_headers=False,
         ws="none",
+        timeout_graceful_shutdown=4,
     )
+    server = uvicorn.Server(config)
     print(f"Crewboard: http://{ADDRESS}:{port}\nAccess token: {token}", flush=True)
     try:
-        uvicorn.Server(config).run(sockets=[listener])
+        server.run(sockets=[listener])
     except KeyboardInterrupt:
         pass
 

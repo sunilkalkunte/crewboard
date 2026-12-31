@@ -40,7 +40,7 @@ F01 comes before F02, so it carries only the styles the Sign in screen needs. It
 - AC-4: A random token is created at each start and printed in the terminal, not through logging. It is printed only when the output is a terminal; if output is redirected, Crewboard does not start and says why. There is no username or password.
 - AC-5: The token is sent only in the sign-in request body, is compared in constant time, and never appears in a URL, a log file or the repo.
 - AC-6: The session cookie is HttpOnly and SameSite=Strict. A restart ends every old session.
-- AC-7: The Sign in screen shows its five states as drawn: empty, signing in, wrong token, session ended and signed out. A request with no session cookie shows the empty form; one with an unknown cookie, as after a restart, shows "Session ended"; signing out clears the cookie and shows "Signed out".
+- AC-7: The Sign in screen shows its five states as drawn: empty, signing in, wrong token, session ended and signed out. A request with no session cookie shows the empty form; one with an unknown cookie, as after a restart, shows "Session ended"; signing out clears the cookie and shows "Signed out". Since F07, a tab signed out from another tab is shown "Session ended", although its cookie is gone.
 - AC-8: Signing out ends the session on the server. It is a protected POST, styled as the design's link.
 - AC-9: A state-changing request without a valid cross-site token, or with a foreign `Origin`, is refused and changes nothing.
 - AC-10: Responses carry a Content-Security-Policy that allows only Crewboard's own scripts and styles.
@@ -127,13 +127,15 @@ Carried over from F05: the Board calls the reader off the event loop and never r
 
 ### F07 Live updates, last updated time, lost connection
 Screen: all; States "Lost connection".
-Risk: **low** · Control: no · Blocked by: nothing · Gate: possible, if a reviewer treats pinning HTMX's SSE extension as a new dependency.
+Risk: **high**, set in its spec, because it changes the Content-Security-Policy in `app/access.py`, adds a long-lived signed-in route and a new way to reach "Session ended", and adds file watching to the reader, the main trust boundary · Control: no · Blocked by: nothing · Gate: **likely, reviewer's judgement** (authentication). It uses `EventSource` and the HTMX already pinned, so there is no new dependency.
 
-- AC-1: A change to a watched file appears within 5 seconds without a reload.
-- AC-2: The header shows "Live" and the age of the data.
-- AC-3: When the stream drops, the banner says "Connection to Crewboard lost", with the time of the last data and "Retry now", and actions are off.
-- AC-4: An update replaces one panel and keeps focus and typed text.
-- AC-5: The stream requires a signed-in session.
+Only the Board's content updates in place. Projects keeps "Check again".
+
+- AC-1: With the Board open in a visible tab, a change to a repo, task folder, `status.json` or `spec.md` that it is built from appears within 5 seconds without a reload.
+- AC-2: The header of every signed-in page shows "Live" and the time since the last completed check, not since the last file change.
+- AC-3: When Crewboard cannot be reached, the banner says "Connection to Crewboard lost.", with the time of the last data and "Retry now". Adding and removing a repo are off until the connection returns.
+- AC-4: An update replaces the Board below its heading as one area and keeps focus and scroll positions. Other pages are never replaced, so typed text is kept.
+- AC-5: The stream requires a signed-in session and ends with it. A tab whose session has ended goes to Sign in, which shows "Session ended".
 
 ### F08 Task detail: stage timeline and agent activity
 Screen: Task detail.
