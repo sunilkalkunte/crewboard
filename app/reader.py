@@ -5,9 +5,10 @@ import json
 import os
 import re
 import stat
-from collections.abc import Iterator
+from collections import Counter
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 
 VERSION = 1
 SMALL = 1_048_576
@@ -16,13 +17,99 @@ TASK = re.compile("[a-z0-9][a-z0-9-]*")
 # O_PATH on Linux, and O_SEARCH on macOS, which Python does not name. Neither needs permission to
 # list the folder. With O_NOFOLLOW, a link is refused.
 FOLDER = getattr(os, "O_PATH", 0x40000000) | os.O_DIRECTORY | os.O_NOFOLLOW
+SURROGATE = re.compile("[\ud800-\udfff]")  # cannot be written as UTF-8
 GONE = (errno.ENOENT, errno.ENOTDIR, errno.ELOOP)
-# RecursionError: JSON that is nested too deep. Invalid JSON and UTF-8 are ValueErrors.
-BROKEN = (OSError, ValueError, RecursionError)
+
+Missing = Literal["missing"]
+Reason = Literal[
+    "invalid_id",
+    "gone",  # the repo folder: not there, not a folder, or behind a link
+    "unreadable",
+    "link",
+    "not_folder",
+    "not_file",
+    "too_large",
+    "empty",
+    "invalid",  # not a JSON object
+    "unsupported_version",
+    "unexpected",  # content: the problem names the field
+]
 
 
-class Broken(ValueError):
-    """Content or a file that Crewboard refuses, although Python would take it."""
+class Broken(Exception):
+    """A file, or content in one, that Crewboard refuses."""
+
+    def __init__(self, reason: Reason, field: str | None = None) -> None:
+        super().__init__(reason)
+        self.reason = reason
+        self.field = field
+
+
+BROKEN = (OSError, Broken)
+
+
+class Problem(NamedTuple):
+    """Why something cannot be used. Never holds content of a file."""
+
+    path: str | None  # within the repo, "." for the repo folder, None for an invalid id
+    reason: Reason
+    field: str | None = None
+
+
+class Check(NamedTuple):
+    name: str
+    exit_code: int
+
+
+class Verdict(NamedTuple):
+    verdict: str
+    blocking: int
+    advisory: int
+
+
+class Status(NamedTuple):
+    """A status.json. Its text is untrusted: escape it."""
+
+    version: int
+    id: str
+    state: str
+    risk: str | None
+    round: int
+    branch: str | None
+    commit: str | None
+    checks: list[Check]
+    verdicts: dict[str, Verdict]
+    changed_lines: int | None
+    reasons: list[str]
+    ci: str | None
+    pr: str | None
+    updated: str
+
+
+class Event(NamedTuple):
+    """A line of events.jsonl. Its text is untrusted: escape it."""
+
+    version: int
+    time: str
+    task: str
+    actor: str
+    model: str | None
+    commit: str | None
+    action: str
+    result: str
+
+
+class EventLog(NamedTuple):
+    events: list[Event]
+    broken: int
+    unsupported: int
+    unexpected: int
+    half_written: bool
+
+
+class Records(NamedTuple):
+    tasks: dict[str, Status | Missing | Problem] | Problem
+    events: EventLog | Missing | Problem
 
 
 class Setup(NamedTuple):
@@ -51,7 +138,8 @@ def check(path: str) -> Setup:
 def enter(path: str) -> int:
     """Opens a folder one step at a time, so that a link anywhere in its path is refused."""
     folder = os.open("/", FOLDER)
-    for part in path.split("/"):
+    # The last "." is for Linux, where only a step from a folder shows that it cannot be searched.
+    for part in [*path.split("/"), "."]:
         if part:
             try:
                 below = os.open(part, FOLDER, dir_fd=folder)
@@ -77,24 +165,31 @@ def read(folder: int, name: str, limit: int) -> bytes:
 
     with open(name, "rb", opener=opener) as file:
         if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
-            raise Broken("not a regular file")
+            raise Broken("not_file")
         data = file.read(limit + 1)
     if len(data) > limit:
-        raise Broken("too large")
+        raise Broken("too_large")
     return data
 
 
 def refuse(constant: str) -> None:
-    raise Broken("NaN and Infinity are not JSON")
+    raise Broken("invalid")
 
 
 JSON = json.JSONDecoder(parse_constant=refuse)
 
 
+def decode(data: bytes) -> Any:
+    try:
+        return JSON.decode(data.decode())
+    except (ValueError, RecursionError):  # RecursionError: nested too deep
+        raise Broken("invalid") from None
+
+
 def parse(data: bytes) -> dict[str, Any]:
-    value = JSON.decode(data.decode())
+    value = decode(data)
     if not isinstance(value, dict):
-        raise Broken("not an object")
+        raise Broken("invalid")
     return value
 
 
@@ -130,10 +225,13 @@ def event_versions(factory: int) -> Iterator[int | None]:
         yield None
 
 
-def status_versions(factory: int) -> Iterator[int | None]:
+def task_names(factory: int) -> list[str]:
     with opened(factory, ".", os.O_RDONLY | os.O_DIRECTORY) as listing:
-        names = os.listdir(listing)
-    for name in filter(TASK.fullmatch, names):
+        return sorted(filter(TASK.fullmatch, os.listdir(listing)))
+
+
+def status_versions(factory: int) -> Iterator[int | None]:
+    for name in task_names(factory):
         try:
             mode = os.stat(name, dir_fd=factory, follow_symlinks=False).st_mode
             if stat.S_ISDIR(mode) or stat.S_ISLNK(mode):
@@ -143,3 +241,225 @@ def status_versions(factory: int) -> Iterator[int | None]:
             pass
         except BROKEN:
             yield None
+
+
+def records(path: str) -> Records | Problem:
+    """The tasks and the event log of the repository at a registered path."""
+    return inside(
+        path, lambda folder: Records(tasks(folder), events(folder)), Records({}, "missing")
+    )
+
+
+def task(path: str, task_id: str) -> Status | Missing | Problem:
+    """One task of the repository at a registered path."""
+    if not TASK.fullmatch(task_id):
+        return Problem(None, "invalid_id")
+    return inside(path, lambda folder: status(folder, task_id), "missing")
+
+
+def inside[T](path: str, use: Callable[[int], T], missing: T) -> T | Problem:
+    """What `use` makes of the .factory folder, or the problem that keeps it from being opened."""
+    try:
+        repo = enter(path)
+    except OSError as error:
+        return Problem(".", "gone" if error.errno in GONE else "unreadable")
+    try:
+        with below(repo, ".factory") as factory:
+            return use(factory)
+    except FileNotFoundError:
+        return missing
+    except Broken as error:
+        return Problem(".factory", error.reason)
+    finally:
+        os.close(repo)
+
+
+@contextmanager
+def below(parent: int, name: str) -> Iterator[int]:
+    with explained(parent, name, stat.S_IFDIR), opened(parent, name, FOLDER) as folder:
+        os.stat(".", dir_fd=folder)  # Linux also opens a folder that cannot be searched
+        yield folder
+
+
+@contextmanager
+def explained(folder: int, name: str, wanted: int) -> Iterator[None]:
+    """Gives the reason for a system error, whose number differs between systems."""
+    try:
+        yield
+    except FileNotFoundError:
+        raise
+    except OSError:
+        found = kind(folder, name)
+        if found == stat.S_IFLNK:
+            raise Broken("link") from None
+        if found in (wanted, None):
+            raise Broken("unreadable") from None
+        raise Broken("not_folder" if wanted == stat.S_IFDIR else "not_file") from None
+
+
+def kind(folder: int, name: str) -> int | None:
+    try:
+        return stat.S_IFMT(os.stat(name, dir_fd=folder, follow_symlinks=False).st_mode)
+    except OSError:
+        return None
+
+
+def tasks(factory: int) -> dict[str, Status | Missing | Problem] | Problem:
+    try:
+        names = task_names(factory)
+    except OSError:
+        return Problem(".factory", "unreadable")
+    # None: it cannot be told what this is, and status() finds out why.
+    kinds = (stat.S_IFDIR, stat.S_IFLNK, None)
+    return {name: status(factory, name) for name in names if kind(factory, name) in kinds}
+
+
+def status(factory: int, name: str) -> Status | Missing | Problem:
+    path = f".factory/{name}"
+    try:
+        with below(factory, name) as folder:
+            path += "/status.json"
+            with explained(folder, "status.json", stat.S_IFREG):
+                data = read(folder, "status.json", SMALL)
+        if not data:
+            raise Broken("empty")
+        found = pick(parse(data), STATUS | {"id": lambda value: value == name})
+    except FileNotFoundError:
+        return "missing"
+    except Broken as error:
+        return Problem(path, error.reason, error.field)
+    found["checks"] = [Check(one["name"], one["exit_code"]) for one in found["checks"]]
+    found["verdicts"] = {
+        key: Verdict(one["verdict"], one["blocking"], one["advisory"])
+        for key, one in found["verdicts"].items()
+    }
+    return Status(**found)
+
+
+def events(factory: int) -> EventLog | Missing | Problem:
+    try:
+        with explained(factory, "events.jsonl", stat.S_IFREG):
+            *lines, last = read(factory, "events.jsonl", LARGE).split(b"\n")
+    except FileNotFoundError:
+        return "missing"
+    except Broken as error:
+        return Problem(".factory/events.jsonl", error.reason)
+    half_written = False
+    try:
+        if last.strip(b" \t\r"):
+            decode(last)
+            lines.append(last)
+    except Broken:
+        half_written = True
+    kept = []
+    skipped: Counter[Reason] = Counter()
+    for line in lines:
+        if line.strip(b" \t\r"):
+            try:
+                kept.append(Event(**pick(parse(line), EVENT)))
+            except Broken as error:
+                skipped[error.reason] += 1
+    return EventLog(
+        kept,
+        broken=skipped["invalid"],
+        unsupported=skipped["unsupported_version"],
+        unexpected=skipped["unexpected"],
+        half_written=half_written,
+    )
+
+
+Rule = Callable[[Any], bool]
+
+
+def pick(value: dict[str, Any], rules: Mapping[str, Rule]) -> dict[str, Any]:
+    """The version and the fields that have a rule. The first one that is wrong refuses them all."""
+    found = value.get("version")
+    if type(found) is not int:
+        raise Broken("unexpected", "version")
+    if found != VERSION:
+        raise Broken("unsupported_version")
+    for name, rule in rules.items():
+        if name not in value or not rule(value[name]):
+            raise Broken("unexpected", name)
+    return {"version": found} | {name: value[name] for name in rules}
+
+
+def is_text(value: Any) -> bool:
+    return isinstance(value, str) and not SURROGATE.search(value)
+
+
+def is_integer(value: Any) -> bool:
+    return type(value) is int  # True is an int too
+
+
+def is_count(value: Any) -> bool:
+    return is_integer(value) and value >= 0
+
+
+def one_of(*values: str | None) -> Rule:
+    return lambda value: value in values  # a tuple, because a list or object has no hash
+
+
+def or_null(rule: Rule) -> Rule:
+    return lambda value: value is None or rule(value)
+
+
+def list_of(rule: Rule) -> Rule:
+    return lambda value: isinstance(value, list) and all(map(rule, value))
+
+
+def object_with(rules: Mapping[str, Rule]) -> Rule:
+    return lambda value: (
+        isinstance(value, dict)
+        and all(name in value and rule(value[name]) for name, rule in rules.items())
+    )
+
+
+is_check = object_with({"name": is_text, "exit_code": is_integer})
+is_verdict = object_with(
+    {"verdict": one_of("pass", "changes", "escalate"), "blocking": is_count, "advisory": is_count}
+)
+
+
+def are_verdicts(value: Any) -> bool:
+    return (
+        isinstance(value, dict)
+        and all(map(is_text, value))
+        and all(map(is_verdict, value.values()))
+    )
+
+
+# In the order in which a wrong field is named
+STATUS: dict[str, Rule] = {
+    "id": is_text,
+    "state": one_of(
+        "awaiting_approval", "approved", "building", "checking", "checks_failed", "reviewing",
+        "waiting_for_ci", "would_merge", "needs_human", "merged",
+    ),
+    "risk": one_of("low", "high", None),
+    "round": is_count,
+    "branch": or_null(is_text),
+    "commit": or_null(is_text),
+    "checks": list_of(is_check),
+    "verdicts": are_verdicts,
+    "changed_lines": or_null(is_count),
+    "reasons": list_of(is_text),
+    "ci": or_null(is_text),
+    "pr": or_null(is_text),
+    "updated": is_text,
+}  # fmt: skip
+EVENT: dict[str, Rule] = {
+    "time": is_text,
+    "task": is_text,
+    "actor": one_of(
+        "person", "session", "spec-writer", "security", "code", "ux", "approver", "checks",
+        "gate", "publish",
+    ),
+    "model": or_null(is_text),
+    "commit": or_null(is_text),
+    "action": one_of(
+        "spec_written", "approval", "build_started", "checks_started", "checks_finished",
+        "verdict", "gate", "pull_request", "ci", "merge",
+    ),
+    "result": is_text,
+}  # fmt: skip
