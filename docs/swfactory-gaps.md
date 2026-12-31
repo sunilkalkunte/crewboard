@@ -1,10 +1,10 @@
 # What the design needs that swfactory does not provide
 
-Checked against swfactory `1f04641` (plugin 0.1.0).
+Checked against swfactory `cc5b536` (plugin 0.1.0).
 
 **Kind:** **(b)** swfactory records it, but Crewboard is not permitted to read it. **(c)** it is not recorded anywhere, or no way to do it exists.
 
-**Plan:** **planned** means PLAN.md step 4 names it. It is not built. **Unplanned** means PLAN.md does not name it.
+**Plan:** **planned** means PLAN.md step 4 names it. It is not built, unless the row says **partly filled**. **Unplanned** means PLAN.md does not name it.
 
 Nothing here is to be worked around.
 
@@ -21,7 +21,7 @@ Nothing here is to be worked around.
 
 | Id | Missing | Design that needs it | Features | Plan |
 | --- | --- | --- | --- | --- |
-| G1 | Any record of a merge, a stopped task or an abandoned task. No `merged` or `stopped` state or event | Board Done column, "Merged", "Stopped by you", merged rows in Audit | F06, F08, F13, F15, F16 | Partly planned: merge time in part 4, merge in part 3, stop in part 2. Hand merges are planned for metrics only |
+| G1 | A record of a merge made by a person, of a stopped task or of an abandoned task. Auto-merge writes a `merged` state and a `merge` event. A pull request merged by hand stays `needs_human` or `would_merge` (F03 did, after PR #3), and there is no `stopped` state or event. Escalated and high risk changes are always merged by hand | Board Done column, "Merged", "Stopped by you", merged rows in Audit | F06, F08, F13, F15, F16 | **Partly filled** (auto-merge). Stop is planned (part 2). Hand merges are planned for metrics only |
 | G2 | A task before its spec is written | Open column "Queued", New task questions | F06, F21 | Creating a task is planned (part 2). A queued state is unplanned |
 | G5 | Pending questions, their options and recommended answer. The spec writer asks in the session and writes nothing; the builder cannot ask | Inbox, "Question" cards, "Needs you" answer rows | F12, F20 | Answering is planned (part 2). A file that lists open questions is unplanned |
 | G6 | Live agent activity: log lines, current file, last output time, idle or working per agent | Board agent strip, Task live activity, "Agent working" state | F06, F08 | Unplanned |
@@ -37,11 +37,23 @@ Nothing here is to be worked around.
 | G16 | Who holds a task | "In use elsewhere" state, session refusals | F17 | Planned (part 2) |
 | G17 | The model usage limit and reset time | Header "Limit 62% · resets 14:00" on every screen | none | Unplanned |
 | G18 | A limit on tasks running at once, and minutes per stage | Settings "Limits" | F27 | Unplanned |
-| G19 | "3 rounds are used up" as a recorded reason. `checks.py` reports it as an error and `gate.py` does not add it to `reasons`. A builder's UNSURE is not recorded either | Escalated card and panel, Inbox escalation | F12, F16, F26 | Unplanned. The round count and verdicts can still be shown |
+| G19 | "3 rounds are used up" as a recorded reason. `checks.py` reports it as an error and `gate.py` does not add it to `reasons`. A builder's UNSURE is now in `reasons` | Escalated card and panel, Inbox escalation | F12, F16, F26 | **Partly filled** (UNSURE). The rest is unplanned. The round count and verdicts can still be shown |
 | G20 | Whether UX review is "not required" or "not run yet" | Task verdicts "not required: no UI files" | F09 | Unplanned |
 | G21 | Retry a step, view the full log, resume one task at a set time | "Agent failed" and "Rate limit" buttons | F26 | Unplanned |
 | G22 | The options offered for an escalated task (new task, take over, abandon) | Inbox escalation | F20 | Unplanned |
 | G23 | Whether a spec change after approval altered its content or only the status line. Both write `spec_written` with no result | Audit | F13 | Unplanned |
+| G24 | Why auto-merge did not merge, or why opening the pull request failed. The event says `not merged` or `failed`; the reasons are printed in the session only | Board and Task detail, explaining why a task is still waiting | F12, F26 | Unplanned. A fixed reason code would avoid recording error text that can hold a token |
+
+## Problems found while building with swfactory
+
+Seen while building F01 to F04. These are faults or limits to fix in swfactory, not missing data.
+
+| Id | Problem | Evidence | Effect |
+| --- | --- | --- | --- |
+| P1 | A verdict event is often written twice | `.factory/events.jsonl` had 11 exact duplicate lines (56 lines, 45 different), all `verdict` events, across F01, F02 and F03. Likely cause, not tested: `hooks.json` runs `save_verdict.py` both on `SubagentHandback` and on `SubagentStop` | Task activity and Audit (F08, F13) would show verdicts twice, and counts from events (F16) could be wrong |
+| P2 | Opening the pull request for F03 failed once | `git push` was rejected with "cannot lock ref: reference already exists", although the branch was then on GitHub at the built commit. Running `publish.py` again worked. Cause unknown | The task showed `needs_human` with a `pull_request` event `failed` until the second run |
+| P3 | No step looks at the built UI | For F03 the builder had no browser, and the UX reviewer read markup and styles only | Layout, themes and wrapping reach the pull request unchecked |
+| P4 | The guard blocks commands that only mention a hook script | A Python heredoc that edited this document was refused with "agents may not run the factory's hooks", because its text named a hook script. `guard.py` matches the name anywhere in inline code | Harmless edits are refused |
 
 ## Where the design differs from how swfactory works
 

@@ -6,9 +6,11 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from app.access import SIGN_IN, Access, Guard, same
+from app.reader import check
 from app.store import Refused, Repo, Store
 
 HERE = Path(__file__).parent
@@ -60,7 +62,9 @@ def create_app(port: int, token: str, person: str, store: Store) -> Guard:
 
     @app.get(PROJECTS)
     async def projects(request: Request) -> Response:
-        return page(request, "projects.html", PROJECTS, repos=store.repos())
+        # In another thread, so that a repo with large files does not hold up the other pages.
+        repos = [(repo, await run_in_threadpool(check, repo.path)) for repo in store.repos()]
+        return page(request, "projects.html", PROJECTS, repos=repos)
 
     @app.get(f"{PROJECTS}/add")
     async def add_page(request: Request) -> Response:

@@ -1,4 +1,7 @@
 {% extends "shell.html" %}
+{% macro check_again(repo, primary=False) %}
+<a class="btn{{ ' primary' if primary }}" href="/projects" aria-label="Check again: {{ repo.name }}, {{ repo.path }}">Check again</a>
+{% endmacro %}
 {% block main %}
 <h1>{{ screen }}</h1>
 {% if not repos %}
@@ -8,10 +11,40 @@
   <h2 class="ph">Repositories</h2>
   {% if repos %}
   <ul class="plain">
-    {% for repo in repos %}
+    {% for repo, setup in repos %}
     <li>
-      <div><strong class="repo-name">{{ repo.name }}</strong><br><span class="mono repo-path">{{ repo.path }}</span></div>
+      <div><strong class="repo-name">{{ repo.name }}</strong><br><span class="mono repo-path">{{ repo.path }}</span><br><span class="mono repo-path">swfactory installed: unknown</span></div>
       <a class="btn" href="/projects/{{ repo.id }}/remove" aria-label="Remove {{ repo.name }}, {{ repo.path }}">Remove</a>
+      {% if setup.state in ("missing", "unreadable") %}
+      <div class="state needed">
+        <span class="chip need">Setup needed</span>
+        {% if setup.state == "missing" %}
+        <h3>{{ repo.name }} has no swfactory setup</h3>
+        <p>Crewboard cannot show or control anything in this repository until swfactory is set up. Follow swfactory’s setup steps in the repository, then check again.</p>
+        {% else %}
+        <h3>{{ repo.name }}: factory.config.json cannot be read</h3>
+        <p>Fix the file in the repository, then check again.</p>
+        {% endif %}
+        {{ check_again(repo, primary=True) }}
+      </div>
+      {% elif setup.state == "gone" %}
+      <div class="state">
+        <span class="chip bad">Folder not found</span>
+        <p>Crewboard cannot find this folder. Restore it, or remove the repository.</p>
+        {{ check_again(repo) }}
+      </div>
+      {% elif setup.state == "too_new" %}
+      <div class="state">
+        <span class="chip bad">Update Crewboard</span>
+        <h3>This swfactory is newer than Crewboard supports</h3>
+        <p>Crewboard reads file format version 1. A file in this repository uses another version.</p>
+        <p>Update Crewboard, then check again.</p>
+        {{ check_again(repo) }}
+      </div>
+      {% endif %}
+      {% if setup.unchecked %}
+      <p class="unchecked">Some swfactory files could not be checked.</p>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>

@@ -124,7 +124,10 @@ def test_add(client: TestClient, repo: Path, data_folder: Path) -> None:
     assert (response.status_code, response.headers["location"]) == (303, "/projects")
     assert paths(data_folder) == [str(repo)]
     page = client.get("/projects").text
-    assert f"Projects Repositories ledger-web {repo} Remove + Add repository" in text(page)
+    assert (
+        f"Projects Repositories ledger-web {repo} swfactory installed: unknown Remove Setup needed "
+        "ledger-web has no swfactory setup"
+    ) in text(page)
     assert '<strong class="repo-name">ledger-web</strong>' in page
 
 
