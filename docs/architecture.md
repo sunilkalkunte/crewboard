@@ -15,7 +15,7 @@ One Python process on 127.0.0.1, serving one person's browser.
 | web | FastAPI routes, Jinja templates, plain CSS, HTMX fragments | F01, F02 |
 | access | Binds to 127.0.0.1, checks the `Host` header, Sign in screen, token, session, sign out, cross-site request protection, the person's name | F01 |
 | store | SQLite: registered repos and Crewboard's own actions | F03 |
-| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04 (minimal), F05 |
+| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05 |
 | views | Turns records into board, task, inbox, audit and metrics data | F06 onwards |
 | live | Watches the permitted files for changes and tells the browser over SSE which panel to fetch again | F07 |
 | control | Calls swfactory's control interface and shows accepted or refused. Not started until swfactory ships it | F17 |
@@ -23,27 +23,42 @@ One Python process on 127.0.0.1, serving one person's browser.
 ### Reader rules
 
 - Only the paths listed in `CLAUDE.md`. A task id must match `[a-z0-9][a-z0-9-]*`, as swfactory requires.
-- Resolve each path and refuse it if it leaves the registered repo, symlinks included. Never open anything under `.factory/<id>/worktree`.
+- Open each folder and file one step at a time and follow no symbolic link, even one that stays inside the repo. A registered path that now goes through a link is refused. Never open anything under `.factory/<id>/worktree`.
 - Read regular files only, up to a size limit.
 - `status.json` and each event line carry `version`. Refuse a version other than `1` and say so.
-- A missing file is normal. A broken file, or a partial last line in `events.jsonl`, is shown as a problem and does not break the page.
+- A missing file is normal. A broken file is returned as a named problem, and a partial last line in `events.jsonl` is flagged. Neither may break a page.
 - Everything read is text to escape. Nothing from a repo is rendered as HTML, run, or passed to a shell.
 
 ### Setup and version check (F04)
 
-F04 adds a minimal safe reader for `factory.config.json`, the status files and the event log. It checks only that the config is readable and what the format version is. It follows the reader rules above; F05 extends it with full records and reporting of broken files.
+F04 adds a minimal safe reader for `factory.config.json`, the status files and the event log. It checks only that the config is readable and what the format version is. It follows the reader rules above. F05 adds full records (below); Projects shows the same states as before.
 
 The design does not draw all of these, so they are decided here.
 
 | Found in a repo | Chip | Text | Button |
 | --- | --- | --- | --- |
 | No `factory.config.json` | Setup needed | As drawn | Check again |
-| A config that cannot be read (invalid JSON, not a regular file, too large, a link leading outside the repo) | Setup needed | "<repo>: factory.config.json cannot be read". "Fix the file in the repository, then check again." | Check again |
-| The repo folder is gone | Folder not found | "Crewboard cannot find this folder. Restore it, or remove the repository." | left to the F04 spec |
+| A config that cannot be read (invalid JSON, not a regular file, too large, a link) | Setup needed | "<repo>: factory.config.json cannot be read". "Fix the file in the repository, then check again." | Check again |
+| The repo folder is gone | Folder not found | "Crewboard cannot find this folder. Restore it, or remove the repository." | Check again |
 | A status or event file with a readable `version` other than 1 | Update Crewboard | "This swfactory is newer than Crewboard supports". "Crewboard reads file format version 1. A file in this repository uses another version." "Update Crewboard, then check again." | Check again |
 | A status or event file whose version cannot be determined | none | "Some swfactory files could not be checked." | none |
 
 A missing status or event file is normal. The installed swfactory version is shown as unknown, and the too-old state is not built (G8). "All actions are off" is left out of the too-new state, because there are no swfactory actions yet.
+
+### Records and problems (F05)
+
+No page calls these yet; F06 is the first to use them. Both read the files afresh on every call.
+
+| Call | Gives |
+| --- | --- |
+| `records(path)` | Every task (a status record, "missing" or a problem) and the event log, or one problem for the whole repository |
+| `task(path, task_id)` | One task's status record, "missing" or a problem |
+
+- A problem holds a path within the repo, a fixed reason and, for unexpected content, a field name. It never holds file content or a system error message.
+- A `status.json` with a missing or wrongly typed field, or an unknown state, is refused as a whole. Extra fields are ignored.
+- The event log keeps file order and identical lines. It skips a bad line and counts it as broken, unsupported version or unexpected content, and flags a half-written last line.
+- Every line of the event log is parsed on each call, so a page must not call the reader on the event loop. F06 decides whether to limit the number of lines.
+- `time` and `updated` are kept as text. All text in a record is still untrusted, including `pr`, `branch` and `commit`.
 
 ## Data model
 
@@ -87,8 +102,8 @@ In F03, Projects shows only the list of repos (folder name and path), add and re
 
 | Record | File | Fields used |
 | --- | --- | --- |
-| Task status | `.factory/<id>/status.json` | state, risk, round, branch, commit, checks (name, exit code), verdicts (counts), changed_lines, reasons, ci, pr, updated |
-| Event | `.factory/events.jsonl` | time, task, actor, model, commit, action (`merge` included), result |
+| Task status | `.factory/<id>/status.json` | version, id, state, risk, round, branch, commit, checks (name, exit code), verdicts (counts), changed_lines, reasons, ci, pr, updated |
+| Event | `.factory/events.jsonl` | version, time, task, actor, model, commit, action (`merge` included), result |
 | Spec | `.factory/<id>/spec.md` | front matter; title; Requirement, Summary, Acceptance criteria, Out of scope, UI, Risk, Size, Decisions, Open questions |
 | Verdict | `.factory/<id>/round-<n>/<reviewer>.json` | reviewer, sha, verdict, summary, findings (severity, file, line, message), criteria (id, met, evidence) |
 | Checks | `.factory/<id>/round-<n>/checks.json` | sha, base, passed, changed_lines, results (name, command, exit_code, output) |
