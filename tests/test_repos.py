@@ -132,6 +132,7 @@ def test_add(client: TestClient, repo: Path, data_folder: Path) -> None:
         f"Projects Repositories ledger-web {repo} swfactory installed: unknown Remove Setup needed "
         "ledger-web has no swfactory setup"
     ) in text(page)
+    assert text(page).endswith(" Check again + Add repository")
     assert '<strong class="repo-name">ledger-web</strong>' in page
 
 
