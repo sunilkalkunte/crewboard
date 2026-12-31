@@ -15,7 +15,7 @@ One Python process on 127.0.0.1, serving one person's browser.
 | web | FastAPI routes, Jinja templates, plain CSS, HTMX fragments | F01, F02 |
 | access | Binds to 127.0.0.1, checks the `Host` header, Sign in screen, token, session, sign out, cross-site request protection, the person's name | F01 |
 | store | SQLite: registered repos and Crewboard's own actions | F03 |
-| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05 |
+| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06 |
 | views | Turns records into board, task, inbox, audit and metrics data | F06 onwards |
 | live | Watches the permitted files for changes and tells the browser over SSE which panel to fetch again | F07 |
 | control | Calls swfactory's control interface and shows accepted or refused. Not started until swfactory ships it | F17 |
@@ -47,7 +47,7 @@ A missing status or event file is normal. The installed swfactory version is sho
 
 ### Records and problems (F05)
 
-No page calls these yet; F06 is the first to use them. Both read the files afresh on every call.
+No page calls these two yet; the Board has its own calls (below). Both read the files afresh on every call.
 
 | Call | Gives |
 | --- | --- |
@@ -57,8 +57,24 @@ No page calls these yet; F06 is the first to use them. Both read the files afres
 - A problem holds a path within the repo, a fixed reason and, for unexpected content, a field name. It never holds file content or a system error message.
 - A `status.json` with a missing or wrongly typed field, or an unknown state, is refused as a whole. Extra fields are ignored.
 - The event log keeps file order and identical lines. It skips a bad line and counts it as broken, unsupported version or unexpected content, and flags a half-written last line.
-- Every line of the event log is parsed on each call, so a page must not call the reader on the event loop. F06 decides whether to limit the number of lines.
+- Every line of the event log is parsed on each call, so a page must not call the reader on the event loop. F08 limits the number of lines (see the backlog).
 - `time` and `updated` are kept as text. All text in a record is still untrusted, including `pr`, `branch` and `commit`.
+
+### Board and Task detail address (F06)
+
+| Call | Gives |
+| --- | --- |
+| `board(path)` | Every task (a status record with its title, "missing" or a problem), or one problem for the whole repository |
+| `titled_task(path, task_id)` | The same for one task |
+
+- Both open only `status.json` and `spec.md`, and `spec.md` only when the status record is valid. They never open `events.jsonl`. The pages call them off the event loop, on every request.
+- The title is the first line of `spec.md` that starts with `# `, after any front matter, cut to 200 characters. Without a usable title, the card shows the task id. That is not a problem to report.
+- A task folder with no `status.json` is reported only if it holds something named `spec.md`, which is not opened.
+- `app/views.py` places each task in its column, orders the cards and words the reasons.
+
+The design draws no state for tasks that cannot be read, so it is decided here. A "Could not be read" section above the columns lists each such task (repo, task id, path within the repo, reason) and each repo that cannot be read at all (repo, path, reason). Its entries are in no column count and open nothing. The reasons are Crewboard's own fixed wording. The section is absent when there is nothing to list.
+
+A card opens `/repos/<repo id>/tasks/<task id>`, with the registry's repo id, because task ids can repeat across repos. Until F08 the page shows only the title and "This screen is not built yet." An unknown repo, or a task without a valid `status.json`, gives 404.
 
 ## Data model
 

@@ -1,0 +1,43 @@
+{% extends "shell.html" %}
+{% block main %}
+<h1>{{ screen }}</h1>
+{% if not repos %}
+{% include "first_run.html" %}
+{% else %}
+{% if board.unread %}
+<section class="card unread" aria-labelledby="unread">
+  <h2 class="ph" id="unread">Could not be read</h2>
+  <ul class="plain">
+    {% for entry in board.unread %}
+    <li>
+      <strong>{{ entry.repo.name }}{% if entry.id %} · {{ entry.id }}{% endif %}</strong>
+      <span class="mono">{{ entry.path }}</span>
+      <span>{{ entry.reason }}{% if entry.field %} Field: <span class="mono">{{ entry.field }}</span>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<div class="columns" role="region" aria-label="Tasks" tabindex="0">
+  {% for name, cards in board.columns.items() %}
+  <section aria-label="{{ name }}">
+    <h2 class="col-head">{{ name }} · {{ cards | length }}</h2>
+    {% if name == "Done" %}
+    <p>Holds only merges made by swfactory. A task merged by hand stays in Waiting on you.</p>
+    {% endif %}
+    {% for card in cards %}
+    <a class="card task" href="/repos/{{ card.repo.id }}/tasks/{{ card.id }}">
+      <span class="row"><span class="chip {{ card.kind }}">{{ card.label }}</span><span class="mono">{{ card.age }}</span></span>
+      <strong class="task-title">{{ card.title }}</strong>
+      <span class="mono">{{ card.id }} · {{ card.repo.name }}</span>
+      <span class="row"><span>{{ card.round }}</span>{% if card.risk %}<span class="risk"><span class="bars {{ 'b3' if card.risk == 'high' else 'b1' }}" aria-hidden="true"><i></i><i></i><i></i></span>{{ card.risk }} risk</span>{% else %}<span>risk not recorded</span>{% endif %}</span>
+    </a>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% if board.empty %}
+<p class="nothing">Nothing needs you.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

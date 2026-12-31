@@ -56,7 +56,7 @@ Known gaps in F01 as merged (PR #1). AC-12 and above are numbered in the F01 spe
 - AC-7: the script's behaviour, including "Sign in" being disabled while the field is empty, has no automated test.
 - AC-12: `/sign-in?wrong` shows the form even when signed in.
 - A space copied with the token gives "Wrong token".
-- Responses lack `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`; add them before a screen shows repo content.
+- Closed in F06: responses lacked `X-Content-Type-Options: nosniff` and a `Referrer-Policy`. Both are now sent. The policy is `same-origin`, not `no-referrer`, because `no-referrer` makes browsers send `Origin: null` on form posts, which Crewboard refuses.
 - "Session ended" and "Signed out" may not be announced by screen readers. Typing after a wrong token leaves `aria-describedby` pointing at the removed message. A very long name with no spaces can overflow a narrow screen.
 
 ### F02 Layout, navigation, themes, colors and components
@@ -106,12 +106,12 @@ Risk: **high**, set in its spec, because this is the main trust boundary · Cont
 
 Known gaps in F05 as merged (PR #5).
 
-- Every line of `events.jsonl` is parsed on each call, so a 10 MiB file of very short broken lines can use a lot of CPU. See F06.
+- Every line of `events.jsonl` is parsed on each call, so a 10 MiB file of very short broken lines can use a lot of CPU. See F08.
 - A socket placed directly in `.factory` has no automated test.
 
 ### F06 Board with four columns, card details and empty state
 Screen: Board; States "Empty board".
-Risk: **low** · Control: no · Blocked by: G1 (hand merges in Done), G6 (agent strip), G15 (medium risk) · Gate: no.
+Risk: **high**, set in its spec, because it adds an untrusted read (`spec.md`), is the first screen to show repo content and changes `app/access.py` · Control: no · Blocked by: G1 (hand merges in Done), G6 (agent strip), G15 (medium risk) · Gate: no.
 
 - AC-1: Tasks from every registered repo appear in the column given by the mapping in architecture.md.
 - AC-2: A card shows state chip, age, title, id, repo, round and risk (low or high).
@@ -123,7 +123,7 @@ Risk: **low** · Control: no · Blocked by: G1 (hand merges in Done), G6 (agent 
 - AC-8: The Done column says that it holds only merges made by swfactory. A task merged by hand stays in Waiting on you.
 - AC-9: No task action buttons (New task, Stop, Approve, Merge) are shown.
 
-Carried over from F05, for the F06 spec: the Board is the first page to call the reader. Do not call it on the event loop, and consider a limit on event lines.
+Carried over from F05: the Board calls the reader off the event loop and never reads the event log. The limit on event lines is decided for F08 (see there).
 
 ### F07 Live updates, last updated time, lost connection
 Screen: all; States "Lost connection".
@@ -144,6 +144,8 @@ Risk: **low** · Control: no · Blocked by: G6, G14 · Gate: no.
 - AC-3: Activity lists that task's events by role. No log lines are invented.
 - AC-4: A task with no events still renders.
 - AC-5: "History" opens Audit filtered to the task (once F13 exists).
+
+Decided in F06, for the F08 spec: limit the event lines. Proposed rule: parse only the newest 120,000 lines of `events.jsonl`, and count and show the older lines as skipped.
 
 ### F09 Review verdicts, findings by file and line, check results
 Screen: Task detail.

@@ -10,8 +10,9 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from app.access import SIGN_IN, Access, Guard, same
-from app.reader import check
+from app.reader import Status, Task, check, titled_task
 from app.store import Refused, Repo, Store
+from app.views import board
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(HERE / "templates")
@@ -22,6 +23,7 @@ SCREENS = {
     "/metrics": "Metrics",
     "/projects": "Projects",
 }
+BOARD = "/"
 PROJECTS = "/projects"
 
 
@@ -52,13 +54,26 @@ def create_app(port: int, token: str, person: str, store: Store) -> Guard:
         return templates.TemplateResponse(request, template, context, status)
 
     async def not_built(request: Request) -> Response:
-        path = request.scope["path"]
-        first_run = path == "/" and not store.repos()
-        return page(request, "not_built.html", path, first_run=first_run)
+        return page(request, "not_built.html", request.scope["path"])
 
     for path in SCREENS:
-        if path != PROJECTS:
+        if path not in (BOARD, PROJECTS):
             app.get(path)(not_built)
+
+    @app.get(BOARD)
+    async def board_page(request: Request) -> Response:
+        repos = store.repos()
+        # In another thread, as on Projects.
+        found = await run_in_threadpool(board, repos)
+        return page(request, "board.html", BOARD, repos=repos, board=found)
+
+    @app.get("/repos/{repo_id}/tasks/{task_id}")
+    async def task_page(request: Request, repo_id: str, task_id: str) -> Response:
+        found = await run_in_threadpool(titled_task, find(repo_id).path, task_id)
+        if not isinstance(found, Task) or not isinstance(found.status, Status):
+            raise HTTPException(404)
+        title = found.title or task_id
+        return page(request, "task.html", BOARD, task_id=task_id, title=title)
 
     @app.get(PROJECTS)
     async def projects(request: Request) -> Response:

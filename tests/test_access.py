@@ -360,6 +360,8 @@ def test_every_response_has_the_policy(client: TestClient) -> None:
     codes = [response.status_code for response in pages + files]
     assert codes == [400, 303, 401, 403, 200, 200, 303, 200, 404, 500, 200, 404]
     for response in pages + files:
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "same-origin"
         policy = dict(
             part.split(" ", 1) for part in response.headers["content-security-policy"].split("; ")
         )

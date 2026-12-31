@@ -108,7 +108,11 @@ def test_first_run(client: TestClient, repo: Path) -> None:
     for path in ("/", "/projects"):
         page = client.get(path).text
         assert PANEL not in page
-        assert (NOT_BUILT in page) == (path == "/")
+        assert NOT_BUILT not in page
+        columns = re.findall(r'<section aria-label="([^"]+)">', page)
+        assert columns == (
+            ["Open", "In progress", "Waiting on you", "Done"] if path == "/" else []
+        )
 
     remove(client, 1)
     for path in ("/", "/projects"):
