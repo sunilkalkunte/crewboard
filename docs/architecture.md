@@ -15,9 +15,10 @@ One Python process on 127.0.0.1, serving one person's browser.
 | web | FastAPI routes, Jinja templates, plain CSS, HTMX fragments | F01, F02 |
 | access | Binds to 127.0.0.1, checks the `Host` header, Sign in screen, token, session, sign out, cross-site request protection, the person's name | F01 |
 | store | SQLite: registered repos and Crewboard's own actions | F03 |
-| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06 |
-| views | Turns records into board, task, inbox, audit and metrics data | F06 onwards |
-| live | Runs checks with the reader's `watch` and tells open pages over SSE that a check was completed, and whether the Board may have changed | F07 |
+| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06, F08 |
+| views | Turns records into board, inbox, audit and metrics data | F06 onwards |
+| detail | Turns one task's status and events into the header, stages and activity of Task detail | F08 |
+| live | Runs checks with the reader's `watch` and tells open pages over SSE that a check was completed, and whether the tasks may have changed | F07 |
 | control | Calls swfactory's control interface and shows accepted or refused. Not started until swfactory ships it | F17 |
 
 ### Reader rules
@@ -47,7 +48,7 @@ A missing status or event file is normal. The installed swfactory version is sho
 
 ### Records and problems (F05)
 
-No page calls these two yet; the Board has its own calls (below). Both read the files afresh on every call.
+No page calls these two; the Board and Task detail have their own calls (below), which give the same records. All of them read the files afresh on every call.
 
 | Call | Gives |
 | --- | --- |
@@ -57,24 +58,39 @@ No page calls these two yet; the Board has its own calls (below). Both read the 
 - A problem holds a path within the repo, a fixed reason and, for unexpected content, a field name. It never holds file content or a system error message.
 - A `status.json` with a missing or wrongly typed field, or an unknown state, is refused as a whole. Extra fields are ignored.
 - The event log keeps file order and identical lines. It skips a bad line and counts it as broken, unsupported version or unexpected content, and flags a half-written last line.
-- Every line of the event log is parsed on each call, so a page must not call the reader on the event loop. F08 limits the number of lines (see the backlog).
+- Only the newest 120,000 lines of the event log are parsed on each call. Older lines are counted as skipped, and nothing is known about them. This still takes time, so a page must not call the reader on the event loop. A log over 10 MiB is refused. The setup and version check (F04) still looks at every line.
 - `time` and `updated` are kept as text. All text in a record is still untrusted, including `pr`, `branch` and `commit`.
 
-### Board and Task detail address (F06)
+### Board and Task detail calls (F06, F08)
 
 | Call | Gives |
 | --- | --- |
 | `board(path)` | Every task (a status record with its title, "missing" or a problem), or one problem for the whole repository |
 | `titled_task(path, task_id)` | The same for one task |
+| `task_events(path, task_id)` | The event log with the events of one task, "missing" or a problem. Its counts of skipped and unusable lines are of the whole log |
 
-- Both open only `status.json` and `spec.md`, and `spec.md` only when the status record is valid. They never open `events.jsonl`. The pages call them off the event loop, on every request.
+- The first two open only `status.json` and `spec.md`, and `spec.md` only when the status record is valid. They never open `events.jsonl`; `task_events` opens nothing else, and only Task detail calls it. The pages call them off the event loop, on every request.
 - The title is the first line of `spec.md` that starts with `# `, after any front matter, cut to 200 characters. Without a usable title, the card shows the task id. That is not a problem to report.
 - A task folder with no `status.json` is reported only if it holds something named `spec.md`, which is not opened.
 - `app/views.py` places each task in its column, orders the cards and words the reasons.
 
 The design draws no state for tasks that cannot be read, so it is decided here. A "Could not be read" section above the columns lists each such task (repo, task id, path within the repo, reason) and each repo that cannot be read at all (repo, path, reason). Its entries are in no column count and open nothing. The reasons are Crewboard's own fixed wording. The section is absent when there is nothing to list.
 
-A card opens `/repos/<repo id>/tasks/<task id>`, with the registry's repo id, because task ids can repeat across repos. Until F08 the page shows only the title and "This screen is not built yet." An unknown repo, or a task without a valid `status.json`, gives 404.
+A card opens `/repos/<repo id>/tasks/<task id>`, with the registry's repo id, because task ids can repeat across repos. An unknown repo, or a task without a valid `status.json`, gives 404.
+
+### Task detail (F08)
+
+`app/detail.py` builds the page from `titled_task` and `task_events`. The page shows a breadcrumb, a header, the stages and an "Activity" panel, which takes the place of the design's "Live activity" (G6). It has no actions, and no History link until F13.
+
+- **State and events**: the current stage comes from the state in `status.json`. Events supply only what happened in each stage and when. The round in the header comes from `status.json` and the Review stages from events, so the two may differ while checks run. Neither is corrected from the other.
+- **Time in stage** counts from the event that began the current stage, not from `updated`. It is unknown when that event is missing or its time is unusable, and it is left out when no stage is current or the task is merged.
+- **Rounds** are the distinct commits of the `checks_started` events after the latest `build_started`. A `gate` event does not end one.
+- **Chips**: "Done" and "Not recorded" come before the current stage, "Next" and "Later" after it. A Review whose latest checks failed says "Checks failed", also after later rounds. An approver verdict counts only in the latest round.
+- **Durations** need two usable times: valid, with a time zone, not in year 1 or 9999, and in order. The approver has none, because its start is not recorded. A hand merge has none, because its time is when swfactory noticed it.
+- **Activity** lists the task's events by role, in log order and in the local time of the computer. It shows a verdict that is logged twice in one round once (P1). It says that the builder records no events.
+- **No events**: the stages come from the state alone, and the page says that no events are recorded.
+- **A refused event log**: the header is still shown, and the page gives the path and the reason instead of stages and activity.
+- **Skipped or unusable lines** are shown as counts, worded as being about the repository's event log, because it cannot be told which task they belong to.
 
 ## Data model
 
@@ -147,8 +163,8 @@ Not permitted, although swfactory writes them: `result.json`, `run.json`, `appro
 
 Consequences to keep visible in the UI:
 
-- Only auto-merge records a merge, so **Done** holds auto-merged tasks only (G1, partly filled). A task merged by hand stays in **Waiting on you**.
-- A change that is escalated or high risk is merged by hand, so it never reaches Done.
+- **Done** holds the merges that swfactory has recorded: its own, and those made by hand once its `sync.py` has noticed them (G1, partly filled). Until then a task merged by hand stays in **Waiting on you**.
+- A change that is escalated or high risk is merged by hand, so it reaches Done only when that merge is recorded.
 - A state is the last thing recorded. A stopped or crashed build keeps showing `building` or `checking`, so cards show the age of `updated` (G14).
 - There is no task before its spec exists, so a queued goal cannot be shown (G2).
 
@@ -157,22 +173,22 @@ Consequences to keep visible in the UI:
 | Screen | Data | Actions | What is missing |
 | --- | --- | --- | --- |
 | Sign in | Crewboard's token and session | Sign in, sign out | Nothing |
-| Board | status.json of every task; title from spec.md; repo name from the registry | Open a task | Hand merges in Done, agent strip, "Medium" risk (G1, G6, G15) |
-| Task detail | status.json, that task's events, verdict, checks and diff files of each round | Start, stop (Release 3) | Agent activity (G6) |
+| Board | status.json of every task; title from spec.md; repo name from the registry | Open a task | Hand merges in Done before swfactory records them, agent strip, "Medium" risk (G1, G6, G15) |
+| Task detail | status.json, title from spec.md, that task's events (F08); verdict, checks and diff files of each round (F09, F10) | Start, stop (Release 3) | Live agent activity (G6), whether a build still runs (G14) |
 | Spec approval | spec.md, status.json | Approve, send back (Release 2) | Files likely to change, required verdicts (G9) |
 | Inbox | Queue and badge: `needs_human`. "Also waiting": `awaiting_approval` and `would_merge` | Answer (Release 2) | Questions (G5) |
 | Merge review | spec.md, status.json, approver.json and other verdicts, factory.config.json | Merge, send back (Release 3) | Gate conditions, merge (G10) |
-| Audit | events.jsonl of every repo, plus Crewboard's `actions` | Filter, export | Names of people, hand merges (G1, G7) |
-| Metrics | Events and status of one repo | Filter, list the tasks counted | Hand merge data, other metrics fields (G1, G11) |
+| Audit | events.jsonl of every repo, plus Crewboard's `actions` | Filter, export | Names of people, hand merges before swfactory records them (G1, G7) |
+| Metrics | Events and status of one repo | Filter, list the tasks counted | The time of a hand merge, other metrics fields (G1, G11) |
 | Projects | Registry, factory.config.json | Add, remove, check again | Installed version, changing settings (G8, G12) |
 | New task | Registry | Start a task (Release 3) | Control interface |
 
 ### Reading events correctly
 
-- Stages on Task detail are inferred: `spec_written` and `approval` (Spec), `build_started` (Build), `checks_started` through `verdict` (Review n, counted by `checks_started` events), the gap to the next `checks_started` (Fix), the `approver` verdict, then `gate`.
+- Stages on Task detail are inferred: `spec_written` and `approval` (Spec), `build_started` (Build), `checks_started` through `verdict` (Review n, counted by the distinct commits of `checks_started` events), the gap to the next `checks_started` (Fix), the `approver` verdict, then `gate`.
 - The builder writes no event of its own. `model` is the model the config asks for, not one confirmed to have run.
 - The approval hook runs while the spec still says `draft`. Expect `approval` by `person`, result `recorded`, with status still `awaiting_approval`, followed by `spec_written` by `session` when the skill changes the status line. A real edit after approval, which voids it, writes the same event, and the log cannot tell the two apart (G23). Audit says "Spec file changed (by session)" for both.
-- A `merge` event by `publish` has the result `merged` or `not merged`. After `not merged` the state stays `would_merge`, and the reasons are not saved.
+- A `merge` event by `publish` has the result `merged` or `not merged`. One by `person` has the result `merged` and records a merge made by hand; its time is when swfactory noticed the merge. After `not merged` the state stays `would_merge`, and the reasons are not saved.
 - When the builder says it was unsure, the gate now records that in `reasons` (G19, partly filled). "3 rounds are used up" is still not recorded.
 - Show a verdict as current only when its `sha` equals `status.commit`. Older ones are history.
 - Crewboard never computes a gate result, checks an approval hash or applies an escalation rule. It shows what swfactory recorded.
@@ -197,7 +213,7 @@ There is no connection to swfactory: Crewboard reads files. "Lost connection" th
 `watch(path)` in `app/reader.py` returns a value that differs from the earlier one when `board(path)` may give something else. It follows the reader rules above:
 
 - It opens only the repo folder, `.factory` and the task folders, and no file. For each task it compares the type, permissions, identity, size and times of `status.json` and `spec.md`, so a link or a FIFO is neither followed nor waited for.
-- It does not look at `events.jsonl`, `round-<n>` or `worktree`.
+- It does not look at `events.jsonl`, `round-<n>` or `worktree`. swfactory writes `status.json` with every event, so Task detail learns of a new event from that.
 - A repo that cannot be read gives a problem, as with `board(path)`. That is a result like any other.
 
 A **check** is one pass over the registered repos and `watch` for each of them. It runs off the event loop, 2 seconds after the previous one, and only while a stream is open. All streams share a check that is running, so one that hangs holds one thread.
@@ -208,7 +224,7 @@ A **check** is one pass over the registered repos and `watch` for each of them. 
 
 | Event | Means |
 | --- | --- |
-| `changed` | A check was completed, and the Board may differ. The first completed check of a stream always counts as a change |
+| `changed` | A check was completed, and the Board or Task detail may differ. The first completed check of a stream always counts as a change |
 | `same` | A check was completed, and nothing changed |
 | `waiting` | A check is still running or has failed. Crewboard is there, but the data gets older |
 
@@ -220,8 +236,9 @@ An event is due at most 3 seconds after the previous one. The stream ends when i
 
 - **Data age**: the time since the browser last heard of a completed check. It is not the time since the last file change. A slow or failed check lets it grow without the connection counting as lost.
 - **Board**: replaced as one area, `#board`, which is everything below the heading. HTMX fetches `/` and swaps that area on `changed`, soon after each connection, and once a minute so that card ages move. Focus returns to the same card or region by its `id`, or goes to the main content if that is gone. The scroll positions are put back. A response that is not the Board is never swapped in, and the fetch is tried again after 5 seconds.
-- **Other pages** are never replaced, so typed text is safe. The design's note to swap one card or panel at a time is met by this one area, because the Board holds no field to type in.
-- **HTMX** is loaded on the Board only, with eval, script tags, its injected styles and its history turned off. It keeps only the path of the Board, `/`, in the tab's session storage.
+- **Task detail**: replaced in the same way as one area, `#task`, which is everything below the app header. HTMX fetches the page's own address. If the fetch falls between swfactory's write of `status.json` and its append to the event log, the event appears at the next refresh, within 65 seconds. If the task can no longer be read (404), the last content stays with a note that says so, until a later fetch succeeds.
+- **Other pages** are never replaced, so typed text is safe. The design's note to swap one card or panel at a time is met by these two areas, because neither holds a field to type in.
+- **HTMX** is loaded on the Board and Task detail only, with eval, script tags, its injected styles and its history turned off. It keeps only the path of the page, `/` or `/repos/<repo id>/tasks/<task id>`, in the tab's session storage.
 - **Lost connection or ended session**: `EventSource` cannot tell these apart. Before each connection the script asks for `/sign-in` without following a redirect. A redirect means that the session is valid, the form means that it has ended, and no answer means that Crewboard cannot be reached. The connection also counts as lost when a stream cannot be opened twice in a row or is silent for 10 seconds.
 - **Ended session**: the tab goes to `/sign-in?ended`, which shows "Session ended" even when another tab's sign out has removed the cookie.
 - **While lost**: the banner is shown, the script tries every 5 seconds, and adding and removing a repo are off.

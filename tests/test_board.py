@@ -26,8 +26,10 @@ SPEC = ".factory/001-a/spec.md"
 COLUMNS = ["Open", "In progress", "Waiting on you", "Done"]
 EMPTY = "Nothing needs you."
 UNREAD = "Could not be read"
-DONE = "Holds only merges made by swfactory. A task merged by hand stays in Waiting on you."
-NOT_BUILT = "This screen is not built yet."
+DONE = (
+    "Holds merges swfactory has recorded. "
+    "A merge made by hand stays in Waiting on you until swfactory records it."
+)
 STATES = [
     ("approved", "Open", "Approved, not started", "idle"),
     ("building", "In progress", "Building", "work"),
@@ -413,7 +415,8 @@ def test_a_card_opens_its_task(client: TestClient, tmp_path: Path) -> None:
     for link, name in zip(links, ("one", "two"), strict=True):
         page = client.get(link).text
         assert "<title>Crewboard: 001-a</title>" in page
-        assert text(page) == f"Title {name} {NOT_BUILT}"
+        assert f"001-a · {name} · branch factory/001-a Title {name} In review" in text(page)
+        assert "not built" not in page
         assert re.findall(r"<h1[^>]*>(.*?)</h1>", page) == [f"Title {name}"]
         found = Outline(page).found
         assert [t for _, attrs, t in found if attrs.get("aria-current") == "page"] == ["Board"]

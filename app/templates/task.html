@@ -1,6 +1,49 @@
 {% extends "shell.html" %}
-{% block title %}{{ task_id }}{% endblock %}
+{% block title %}{{ task.id }}{% endblock %}
+{% block head %}
+{% include "htmx.html" %}
+{{ super() }}
+{% endblock %}
 {% block main %}
-<h1 class="task-title">{{ title }}</h1>
-<p>This screen is not built yet.</p>
+<div id="task">
+<p class="state" id="stale" hidden>This task can no longer be read. What is shown may be out of date.</p>
+<p class="crumbs"><a id="to-board" href="/">Board</a> / <span class="mono">{{ task.id }} · {{ task.repo.name }}{% if task.status.branch %} · branch {{ task.status.branch }}{% endif %}</span></p>
+<div class="task-head">
+  <h1 class="task-title">{{ task.title }}</h1>
+  <span class="chip {{ task.kind }}">{{ task.label }}</span>
+  <span class="quiet">{{ task.status.risk ~ " risk" if task.status.risk else "risk not recorded" }} · {{ task.round }}{% if task.since %} · {{ task.since }}{% endif %}</span>
+</div>
+{% if task.problem %}
+<p class="state"><strong>Stages and activity cannot be shown.</strong><span class="mono">{{ task.problem.path }}</span><span>{{ task.problem.reason }}</span></p>
+{% else %}
+{% if task.log and task.log.skipped %}
+<p>Older lines that were not read: {{ task.log.skipped }}. Only the newest lines of this repository's event log are read. Earlier stages and events may be missing, and round numbers may be too low.</p>
+{% endif %}
+{% if task.log and (task.log.broken or task.log.unsupported or task.log.unexpected or task.log.half_written) %}
+{% set counts = [(task.log.broken, "broken"), (task.log.unsupported, "of an unsupported version"), (task.log.unexpected, "unexpected"), (task.log.half_written | int, "half-written at the end")] %}
+<p>Lines of this repository's event log that could not be used: {% for number, what in counts if number %}{{ number }} {{ what }}{{ ", " if not loop.last }}{% endfor %}. The other lines are used.</p>
+{% endif %}
+<ol class="stages" aria-label="Stages">
+  {% for stage in task.stages %}
+  <li class="card"><span class="chip {{ stage.chip[1] }}">{{ stage.chip[0] }}</span><strong>{{ stage.name }}</strong>{% if stage.note %}<span>{{ stage.note }}</span>{% endif %}</li>
+  {% endfor %}
+</ol>
+<section class="card" aria-label="Activity">
+  <h2 class="ph">Activity</h2>
+  <div class="activity">
+    {% for code, name, entries in task.roles %}
+    <section>
+      <h3><span class="role" aria-hidden="true">{{ code }}</span>{{ name }}</h3>
+      <ul class="plain">
+        {% for entry in entries %}
+        <li><span class="mono">{{ entry.time }}</span> <span>{{ entry.label }}{% if entry.result %} <strong>{{ entry.result }}</strong>{% endif %}{% if entry.noticed %} This is when swfactory noticed the merge.{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+  <p class="quiet">{% if not task.roles %}No events are recorded for this task. {% endif %}The builder records no events of its own.</p>
+</section>
+{% endif %}
+</div>
 {% endblock %}

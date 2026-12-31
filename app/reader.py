@@ -13,6 +13,7 @@ from typing import Any, Literal, NamedTuple
 VERSION = 1
 SMALL = 1_048_576
 LARGE = 10_485_760
+LINES = 120_000  # of the event log, the newest
 TASK = re.compile("[a-z0-9][a-z0-9-]*")
 FRONT_MATTER = re.compile(r"---[ \t\r]*\n(.*?^---[ \t\r]*$)?", re.DOTALL | re.MULTILINE)
 TITLE = re.compile("^# (.*)", re.MULTILINE)
@@ -109,6 +110,7 @@ class EventLog(NamedTuple):
     unsupported: int
     unexpected: int
     half_written: bool
+    skipped: int = 0  # older lines, not parsed
 
 
 class Records(NamedTuple):
@@ -290,6 +292,16 @@ def titled_task(path: str, task_id: str) -> Task | Problem | None:
     )
 
 
+def task_events(path: str, task_id: str) -> EventLog | Missing | Problem:
+    """The event log with the events of one task. The counts are of the whole log."""
+    if not TASK.fullmatch(task_id):
+        return Problem(None, "invalid_id")
+    found: EventLog | Missing | Problem = inside(path, events, "missing")
+    if not isinstance(found, EventLog):
+        return found
+    return found._replace(events=[event for event in found.events if event.task == task_id])
+
+
 def with_title(factory: int, name: str, found: Status | Missing | Problem) -> Task | None:
     """None: the folder holds neither a status.json nor a spec.md."""
     if isinstance(found, Problem):
@@ -430,11 +442,14 @@ def status(factory: int, name: str) -> Status | Missing | Problem:
 def events(factory: int) -> EventLog | Missing | Problem:
     try:
         with explained(factory, "events.jsonl", stat.S_IFREG):
-            *lines, last = read(factory, "events.jsonl", LARGE).split(b"\n")
+            data = read(factory, "events.jsonl", LARGE)
     except FileNotFoundError:
         return "missing"
     except Broken as error:
         return Problem(".factory/events.jsonl", error.reason)
+    wanted = LINES + data.endswith(b"\n")  # what follows a final newline is not a line
+    *lines, last = data.rsplit(b"\n", wanted)
+    older = lines.pop(0).count(b"\n") + 1 if len(lines) == wanted else 0
     half_written = False
     try:
         if last.strip(b" \t\r"):
@@ -456,6 +471,7 @@ def events(factory: int) -> EventLog | Missing | Problem:
         unsupported=skipped["unsupported_version"],
         unexpected=skipped["unexpected"],
         half_written=half_written,
+        skipped=older,
     )
 
 
