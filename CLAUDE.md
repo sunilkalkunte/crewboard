@@ -13,7 +13,7 @@ swfactory owns the whole flow: agents, reviews, verdicts and the merge gate. Cre
 
 ## Stack
 
-Python 3.12, FastAPI, Jinja templates, HTMX (the pinned copy in `app/static/`, no CDN), server-sent events, SQLite, pytest, ruff, mypy, plain CSS. Dependencies go in `requirements.txt`, pinned.
+Python 3.12, FastAPI, Jinja templates, HTMX (the pinned copy in `app/static/`, no CDN), server-sent events, SQLite, pytest, ruff, mypy, plain CSS. Runtime dependencies go in `requirements.txt` and development ones in `requirements-dev.txt`, pinned. CI installs from the hashed `.lock` files, so regenerate them after changing either (see Commands).
 
 ## Safety rules
 
@@ -45,7 +45,12 @@ The control interface is not built yet. Do not build a substitute for it. Featur
 Set up once:
 
     python3.12 -m venv .venv
-    .venv/bin/pip install -r requirements.txt
+    .venv/bin/pip install --require-hashes -r requirements-dev.lock
+
+Regenerate the lockfiles (needs [uv](https://docs.astral.sh/uv/)):
+
+    uv pip compile --universal --generate-hashes --python-version 3.12 requirements.txt -o requirements.lock
+    uv pip compile --universal --generate-hashes --python-version 3.12 requirements-dev.txt -o requirements-dev.lock
 
 Activate before starting Claude Code, every time. The factory runs the plain command names, so they must resolve to `.venv`:
 

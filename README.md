@@ -38,7 +38,7 @@ exist yet. What is planned, and in what order, is in [docs/backlog.md](docs/back
     git clone https://github.com/sunilkalkunte/crewboard.git
     cd crewboard
     python3.12 -m venv .venv
-    .venv/bin/pip install -r requirements.txt
+    .venv/bin/pip install --require-hashes -r requirements.lock
     .venv/bin/python -m app
 
 Crewboard prints its address, `http://127.0.0.1:8765`, and an access token. Use `--port` for another
@@ -67,6 +67,7 @@ only.
 ## Development
 
     source .venv/bin/activate
+    pip install --require-hashes -r requirements-dev.lock
     python -m pytest -q
     ruff check .
     mypy app
