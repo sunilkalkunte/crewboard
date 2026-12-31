@@ -7,7 +7,7 @@ swfactory owns the whole flow: agents, reviews, verdicts and the merge gate. Cre
 ## Read first
 
 - `design/features.md`: what to build, in what order. If it is missing, stop and say so.
-- `design/project/`: the UI design (`*.dc.html`, one file per screen). A reference for layout and behaviour, not production code. `_runtime/` runs the prototype and is not part of the design. Follow the design. If something is missing or cannot be built as drawn, say so before inventing a replacement.
+- `design/project/`: the UI design (`*.dc.html`, one file per screen). A reference for layout and behaviour, not production code. Follow the design. If something is missing or cannot be built as drawn, say so before inventing a replacement.
 - `docs/architecture.md`, `docs/backlog.md`, `docs/swfactory-gaps.md`.
 - swfactory's source is in `~/Code/swfactory`. Never edit it.
 
