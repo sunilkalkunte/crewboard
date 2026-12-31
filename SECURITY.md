@@ -1,0 +1,32 @@
+# Security
+
+## Reporting a problem
+
+Use **Report a vulnerability** on this repository's Security tab. Do not describe the problem in a
+public issue or pull request.
+
+There are no releases yet, so fixes go to `main` only.
+
+A problem in swfactory's agents, hooks or merge gate belongs to
+[swfactory](https://github.com/sunilkalkunte/swfactory/blob/main/SECURITY.md).
+
+## What Crewboard is built for
+
+One person on their own machine. It listens on 127.0.0.1 only, over plain HTTP, and asks for a token
+printed in the terminal. Do not expose it to a network, for example through a proxy or a tunnel.
+
+It treats everything read from a repository as untrusted.
+
+## Known limits
+
+These are known and not fixed. You do not need to report them again.
+
+- **Shared cookie.** Browsers do not separate cookies by port, so another web server on the same host
+  name receives the session cookie and can use it until you sign out or Crewboard restarts.
+- **Unresponsive folders.** A repository on a network mount that stops answering can stall Crewboard:
+  adding it can block every page, and repeated retries from the Board can use up the server's threads.
+- **Very large event logs.** A repository with a very large `.factory/events.jsonl` can make pages
+  slow, most of all Projects, which reads every line. Files over 10 MiB are not read.
+- **Shared data folder.** If `CREWBOARD_DATA_DIR` names a folder that other users can write to, they
+  can redirect or read the database. The default, `~/.crewboard`, is private when Crewboard creates
+  it.
