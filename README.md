@@ -16,7 +16,7 @@ approve, stop or merge anything.
 | Sign in | Built |
 | Projects: add, remove and check repositories | Built |
 | Board | Built |
-| Task detail | Stages and agent activity. No review verdicts, check results or diff yet |
+| Task detail | Stages, agent activity, review verdicts and check results. No diff yet |
 | Inbox, Audit, Metrics | Not built. The page says so |
 | Spec approval, Merge review, New task, Settings | Not built |
 

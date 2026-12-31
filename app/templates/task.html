@@ -4,6 +4,16 @@
 {% include "htmx.html" %}
 {{ super() }}
 {% endblock %}
+{% macro refused(problem) %}
+<p><span class="mono">{{ problem.path }}</span> {{ problem.reason }}{% if problem.field %} Field: <span class="mono">{{ problem.field }}</span>{% endif %}</p>
+{% endmacro %}
+{% macro unread(reviews) %}
+{% if reviews.problem %}
+<div class="part">{{ refused(reviews.problem) }}</div>
+{% elif reviews.skipped %}
+<p class="part">Older round folders that were not read: {{ reviews.skipped }}. Only the newest are read.</p>
+{% endif %}
+{% endmacro %}
 {% block main %}
 <div id="task">
 <p class="state" id="stale" hidden>This task can no longer be read. What is shown may be out of date.</p>
@@ -45,5 +55,54 @@
   <p class="quiet">{% if not task.roles %}No events are recorded for this task. {% endif %}The builder records no events of its own.</p>
 </section>
 {% endif %}
+{% set reviews = task.reviews %}
+<section class="card rounds" aria-label="Review verdicts">
+  <h2 class="ph">Review verdicts{% if reviews.round %} · round {{ reviews.round }}{% endif %}</h2>
+  {{ unread(reviews) }}
+  {% for one in reviews.reviewers %}
+  <div class="part">
+    <div class="line"><h3>{{ one.name }}</h3><span class="chip {{ one.chip[1] }}">{{ one.chip[0] }}</span></div>
+    {% if one.source %}<p class="quiet">{{ one.source }}</p>{% endif %}
+    {% if one.problem %}{{ refused(one.problem) }}{% endif %}
+    {% if one.summary %}<p class="summary">{{ one.summary }}</p>{% endif %}
+    {% if one.findings %}
+    <ul class="plain">
+      {% for finding in one.findings %}
+      <li><span class="mono">{{ finding.file }}{% if finding.line %}:{{ finding.line }}{% endif %} · {{ "blocking" if finding.severity == "blocking" else "not blocking" }}</span> <span>{{ finding.message }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% for one in reviews.earlier %}
+  <div class="part quiet"><p>{{ one.text }}</p>{% for problem in one.problems %}{{ refused(problem) }}{% endfor %}</div>
+  {% endfor %}
+</section>
+<section class="card rounds" aria-label="Checks">
+  <h2 class="ph">Checks</h2>
+  {{ unread(reviews) }}
+  {% for group in reviews.checks %}
+  <div class="part">
+    <h3>Round {{ group.round }}{% if not group.problem %} · <span class="mono">{{ group.commit }}</span>{% if group.current %} · current commit{% endif %}{% endif %}</h3>
+    {% if group.problem %}{{ refused(group.problem) }}{% endif %}
+    {% for check in group.results %}
+    {% set id = "output-%s-%s" % (group.round, loop.index) %}
+    <div class="check">
+      <div class="line"><strong>{{ check.name }}</strong><span><span class="chip {{ 'bad' if check.exit_code else 'ok' }}">{{ "fail" if check.exit_code else "pass" }}</span> exit code {{ check.exit_code }}</span></div>
+      <p class="mono">{{ check.command }}</p>
+      {% if check.output %}
+      <details id="{{ id }}"><summary id="{{ id }}-label">Output<span class="unseen"> of {{ check.name }}, round {{ group.round }}</span></summary><pre class="mono">
+{{ check.output }}</pre></details>
+      {% else %}
+      <p class="quiet">No output.</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  {% if not reviews.problem %}<p class="part">No check results are saved for this task.</p>{% endif %}
+  {% endfor %}
+  <p class="quiet">swfactory keeps only the end of a long output.</p>
+</section>
 </div>
 {% endblock %}

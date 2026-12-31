@@ -20,7 +20,7 @@ let reported = 0; // when the last completed check was reported
 let retryAt = 0;
 let refreshAt = Infinity;
 let loading = false;
-let kept = null; // the focus and scroll positions from before a swap
+let kept = null; // the focus, scroll positions and open outputs from before a swap
 let signedOut = 0; // when "Sign out" was pressed here
 
 function disconnect() {
@@ -161,7 +161,16 @@ area?.addEventListener("htmx:beforeSwap", (event) => {
     sideways: document.getElementById("columns")?.scrollLeft ?? 0,
     x: scrollX,
     y: scrollY,
+    open: [...area.querySelectorAll("details[open]")].map((output) => output.id),
   };
+});
+
+// At once, so that the page is never drawn with these outputs closed.
+area?.addEventListener("htmx:afterSwap", () => {
+  if (!kept?.open.length) return;
+  for (const id of kept.open) document.getElementById(id)?.setAttribute("open", "");
+  kept.open = []; // this event comes once for each new element
+  scrollTo(kept.x, kept.y);
 });
 
 document.addEventListener("submit", (event) => {

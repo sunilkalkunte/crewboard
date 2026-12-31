@@ -17,6 +17,9 @@ LINES = 120_000  # of the event log, the newest
 TASK = re.compile("[a-z0-9][a-z0-9-]*")
 FRONT_MATTER = re.compile(r"---[ \t\r]*\n(.*?^---[ \t\r]*$)?", re.DOTALL | re.MULTILINE)
 TITLE = re.compile("^# (.*)", re.MULTILINE)
+ROUND = re.compile("round-([1-9][0-9]*)")
+ROUNDS = 10  # of a task, the newest
+REVIEWERS = ("security", "code", "ux", "approver")
 LONGEST_TITLE = 200
 # O_PATH on Linux, and O_SEARCH on macOS, which Python does not name. Neither needs permission to
 # list the folder. With O_NOFOLLOW, a link is refused.
@@ -24,6 +27,7 @@ FOLDER = getattr(os, "O_PATH", 0x40000000) | os.O_DIRECTORY | os.O_NOFOLLOW
 SURROGATE = re.compile("[\ud800-\udfff]")  # cannot be written as UTF-8
 GONE = (errno.ENOENT, errno.ENOTDIR, errno.ELOOP)
 
+Rule = Callable[[Any], bool]
 Missing = Literal["missing"]
 Mark = tuple[int, ...] | int | None  # what a file is like, or the number of a system error
 Reason = Literal[
@@ -111,6 +115,47 @@ class EventLog(NamedTuple):
     unexpected: int
     half_written: bool
     skipped: int = 0  # older lines, not parsed
+
+
+class Finding(NamedTuple):
+    severity: str
+    file: str
+    line: int  # 0: none is given
+    message: str
+
+
+class Review(NamedTuple):
+    """A reviewer's verdict file. Its text is untrusted: escape it."""
+
+    sha: str
+    verdict: str
+    summary: str
+    findings: list[Finding]
+
+
+class Result(NamedTuple):
+    name: str
+    command: str
+    exit_code: int
+    output: str
+
+
+class Results(NamedTuple):
+    """A checks.json. Its text is untrusted, and the output can hold secrets: never store or log it."""
+
+    sha: str
+    results: list[Result]
+
+
+class Round(NamedTuple):
+    number: int
+    reviews: dict[str, Review | Missing | Problem]  # by reviewer
+    checks: Results | Missing | Problem
+
+
+class Rounds(NamedTuple):
+    rounds: list[Round]  # the latest first
+    skipped: int = 0  # older folders, not opened
 
 
 class Records(NamedTuple):
@@ -302,6 +347,13 @@ def task_events(path: str, task_id: str) -> EventLog | Missing | Problem:
     return found._replace(events=[event for event in found.events if event.task == task_id])
 
 
+def task_rounds(path: str, task_id: str) -> Rounds | Problem:
+    """The verdicts and check results of one task."""
+    if not TASK.fullmatch(task_id):
+        return Problem(None, "invalid_id")
+    return inside(path, lambda folder: rounds(folder, task_id), Rounds([]))
+
+
 def with_title(factory: int, name: str, found: Status | Missing | Problem) -> Task | None:
     """None: the folder holds neither a status.json nor a spec.md."""
     if isinstance(found, Problem):
@@ -475,7 +527,71 @@ def events(factory: int) -> EventLog | Missing | Problem:
     )
 
 
-Rule = Callable[[Any], bool]
+def rounds(factory: int, name: str) -> Rounds | Problem:
+    path = f".factory/{name}"
+    try:
+        with below(factory, name) as task:
+            with opened(task, ".", os.O_RDONLY | os.O_DIRECTORY) as listing:
+                names = filter(None, map(ROUND.fullmatch, os.listdir(listing)))
+            numbers = sorted((int(name[1]) for name in names), reverse=True)
+            found = [one_round(task, path, number) for number in numbers[:ROUNDS]]
+    except FileNotFoundError:
+        return Rounds([])
+    except Broken as error:
+        return Problem(path, error.reason)
+    return Rounds([one for one in found if one], len(numbers[ROUNDS:]))
+
+
+def one_round(task: int, path: str, number: int) -> Round | None:
+    """None: the folder holds neither a verdict file nor a checks.json."""
+    name = f"round-{number}"
+    path = f"{path}/{name}"
+    try:
+        with below(task, name) as folder:
+            reviews = {reviewer: review(folder, path, reviewer) for reviewer in REVIEWERS}
+            checks = results(folder, path)
+    except FileNotFoundError:
+        return None
+    except Broken as error:
+        problem = Problem(path, error.reason)
+        return Round(number, dict.fromkeys(REVIEWERS, problem), problem)
+    if all(found == "missing" for found in (checks, *reviews.values())):
+        return None
+    return Round(number, reviews, checks)
+
+
+def review(folder: int, path: str, reviewer: str) -> Review | Missing | Problem:
+    rules = {"reviewer": lambda value: value == reviewer} | REVIEW
+    found = unversioned(folder, path, f"{reviewer}.json", SMALL, rules)
+    if not isinstance(found, dict):
+        return found
+    findings = [Finding(*(one[name] for name in FINDING)) for one in found["findings"]]
+    return Review(found["sha"], found["verdict"], found["summary"], findings)
+
+
+def results(folder: int, path: str) -> Results | Missing | Problem:
+    found = unversioned(folder, path, "checks.json", LARGE, RESULTS)
+    if not isinstance(found, dict):
+        return found
+    return Results(
+        found["sha"], [Result(*(one[name] for name in RESULT)) for one in found["results"]]
+    )
+
+
+def unversioned(
+    folder: int, path: str, name: str, limit: int, rules: Mapping[str, Rule]
+) -> dict[str, Any] | Missing | Problem:
+    """The fields of a file in a round folder. These files carry no version."""
+    try:
+        with explained(folder, name, stat.S_IFREG):
+            data = read(folder, name, limit)
+        if not data:
+            raise Broken("empty")
+        return fields(parse(data), rules)
+    except FileNotFoundError:
+        return "missing"
+    except Broken as error:
+        return Problem(f"{path}/{name}", error.reason, error.field)
 
 
 def pick(value: dict[str, Any], rules: Mapping[str, Rule]) -> dict[str, Any]:
@@ -485,10 +601,14 @@ def pick(value: dict[str, Any], rules: Mapping[str, Rule]) -> dict[str, Any]:
         raise Broken("unexpected", "version")
     if found != VERSION:
         raise Broken("unsupported_version")
+    return {"version": found} | fields(value, rules)
+
+
+def fields(value: dict[str, Any], rules: Mapping[str, Rule]) -> dict[str, Any]:
     for name, rule in rules.items():
         if name not in value or not rule(value[name]):
             raise Broken("unexpected", name)
-    return {"version": found} | {name: value[name] for name in rules}
+    return {name: value[name] for name in rules}
 
 
 def is_text(value: Any) -> bool:
@@ -570,3 +690,26 @@ EVENT: dict[str, Rule] = {
     ),
     "result": is_text,
 }  # fmt: skip
+FINDING: dict[str, Rule] = {
+    "severity": one_of("blocking", "advisory"),
+    "file": is_text,
+    "line": is_count,
+    "message": is_text,
+}
+REVIEW: dict[str, Rule] = {
+    "sha": is_text,
+    "verdict": one_of("pass", "changes", "escalate"),
+    "summary": is_text,
+    "findings": list_of(object_with(FINDING)),
+}
+RESULT: dict[str, Rule] = {
+    "name": is_text,
+    "command": is_text,
+    "exit_code": is_integer,
+    "output": is_text,
+}
+RESULTS: dict[str, Rule] = {
+    "sha": is_text,
+    "passed": lambda value: isinstance(value, bool),
+    "results": list_of(object_with(RESULT)),
+}

@@ -15,9 +15,9 @@ One Python process on 127.0.0.1, serving one person's browser.
 | web | FastAPI routes, Jinja templates, plain CSS, HTMX fragments | F01, F02 |
 | access | Binds to 127.0.0.1, checks the `Host` header, Sign in screen, token, session, sign out, cross-site request protection, the person's name | F01 |
 | store | SQLite: registered repos and Crewboard's own actions | F03 |
-| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06, F08 |
+| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06, F08, F09 |
 | views | Turns records into board, inbox, audit and metrics data | F06 onwards |
-| detail | Turns one task's status and events into the header, stages and activity of Task detail | F08 |
+| detail | Turns one task's status, events, verdicts and checks into the header, stages, activity, review verdicts and check results of Task detail | F08, F09 |
 | live | Runs checks with the reader's `watch` and tells open pages over SSE that a check was completed, and whether the tasks may have changed | F07 |
 | control | Calls swfactory's control interface and shows accepted or refused. Not started until swfactory ships it | F17 |
 
@@ -26,7 +26,7 @@ One Python process on 127.0.0.1, serving one person's browser.
 - Only the paths listed in `CLAUDE.md`. A task id must match `[a-z0-9][a-z0-9-]*`, as swfactory requires.
 - Open each folder and file one step at a time and follow no symbolic link, even one that stays inside the repo. A registered path that now goes through a link is refused. Never open anything under `.factory/<id>/worktree`.
 - Read regular files only, up to a size limit.
-- `status.json` and each event line carry `version`. Refuse a version other than `1` and say so.
+- `status.json` and each event line carry `version`. Refuse a version other than `1` and say so. Verdict files and `checks.json` carry no version, so only their fields are checked.
 - A missing file is normal. A broken file is returned as a named problem, and a partial last line in `events.jsonl` is flagged. Neither may break a page.
 - Everything read is text to escape. Nothing from a repo is rendered as HTML, run, or passed to a shell.
 
@@ -61,15 +61,19 @@ No page calls these two; the Board and Task detail have their own calls (below),
 - Only the newest 120,000 lines of the event log are parsed on each call. Older lines are counted as skipped, and nothing is known about them. This still takes time, so a page must not call the reader on the event loop. A log over 10 MiB is refused. The setup and version check (F04) still looks at every line.
 - `time` and `updated` are kept as text. All text in a record is still untrusted, including `pr`, `branch` and `commit`.
 
-### Board and Task detail calls (F06, F08)
+### Board and Task detail calls (F06, F08, F09)
 
 | Call | Gives |
 | --- | --- |
 | `board(path)` | Every task (a status record with its title, "missing" or a problem), or one problem for the whole repository |
 | `titled_task(path, task_id)` | The same for one task |
 | `task_events(path, task_id)` | The event log with the events of one task, "missing" or a problem. Its counts of skipped and unusable lines are of the whole log |
+| `task_rounds(path, task_id)` | The verdicts and check results of one task's newest rounds, latest first, and the number of older round folders that were not opened, or one problem when the task folder cannot be opened or listed |
 
 - The first two open only `status.json` and `spec.md`, and `spec.md` only when the status record is valid. They never open `events.jsonl`; `task_events` opens nothing else, and only Task detail calls it. The pages call them off the event loop, on every request.
+- `task_rounds` lists the task folder and opens the folders named `round-<n>`, with n a positive whole number without a leading zero: the 10 with the highest numbers. In each it opens only `security.json`, `code.json`, `ux.json` and `approver.json`, up to 1 MiB each, and `checks.json`, up to 10 MiB. It opens nothing in `worktree`. Only Task detail calls it, off the event loop, on every request.
+- A round folder without any of these files is ignored. One that is a link, not a folder or cannot be opened gives its problem for each of its files.
+- Verdict files and `checks.json` carry no `version`. A verdict file needs `reviewer` (the same as its file name), `sha`, `verdict`, `summary` and `findings`; `checks.json` needs `sha`, `passed` and `results`. A file with a missing or wrong field is refused as a whole, with a problem that names the field. Extra fields are ignored, and so is `criteria` until F24.
 - The title is the first line of `spec.md` that starts with `# `, after any front matter, cut to 200 characters. Without a usable title, the card shows the task id. That is not a problem to report.
 - A task folder with no `status.json` is reported only if it holds something named `spec.md`, which is not opened.
 - `app/views.py` places each task in its column, orders the cards and words the reasons.
@@ -78,9 +82,9 @@ The design draws no state for tasks that cannot be read, so it is decided here. 
 
 A card opens `/repos/<repo id>/tasks/<task id>`, with the registry's repo id, because task ids can repeat across repos. An unknown repo, or a task without a valid `status.json`, gives 404.
 
-### Task detail (F08)
+### Task detail (F08, F09)
 
-`app/detail.py` builds the page from `titled_task` and `task_events`. The page shows a breadcrumb, a header, the stages and an "Activity" panel, which takes the place of the design's "Live activity" (G6). It has no actions, and no History link until F13.
+`app/detail.py` builds the page from `titled_task`, `task_events` and `task_rounds`. The page shows a breadcrumb, a header, the stages, an "Activity" panel, which takes the place of the design's "Live activity" (G6), and the "Review verdicts" and "Checks" panels. It has no actions, and no History link until F13.
 
 - **State and events**: the current stage comes from the state in `status.json`. Events supply only what happened in each stage and when. The round in the header comes from `status.json` and the Review stages from events, so the two may differ while checks run. Neither is corrected from the other.
 - **Time in stage** counts from the event that began the current stage, not from `updated`. It is unknown when that event is missing or its time is unusable, and it is left out when no stage is current or the task is merged.
@@ -89,8 +93,12 @@ A card opens `/repos/<repo id>/tasks/<task id>`, with the registry's repo id, be
 - **Durations** need two usable times: valid, with a time zone, not in year 1 or 9999, and in order. The approver has none, because its start is not recorded. A hand merge has none, because its time is when swfactory noticed it.
 - **Activity** lists the task's events by role, in log order and in the local time of the computer. It shows a verdict that is logged twice in one round once (P1). It says that the builder records no events.
 - **No events**: the stages come from the state alone, and the page says that no events are recorded.
-- **A refused event log**: the header is still shown, and the page gives the path and the reason instead of stages and activity.
+- **A refused event log**: the header is still shown, and the page gives the path and the reason instead of stages and activity. The two panels below are still shown.
 - **Skipped or unusable lines** are shown as counts, worded as being about the repository's event log, because it cannot be told which task they belong to.
+- **Review verdicts** always lists security, code, ux and approver, each with the verdict file of the highest round that has one: its verdict, summary and all findings. A verdict that is not for `status.commit` is labelled with its round and commit. Without a file it says "no verdict saved", because it cannot be told whether the review was not required or has not run (G20). When the newest file is refused, it says "cannot be read" and shows no older verdict instead.
+- **Earlier rounds** have one line each with the number of findings in their readable verdict files. Nothing says that findings were fixed.
+- **Checks** is not in the design. It lists every check of every round that was read, latest first, with its name, command, pass or fail, and exit code. The output is behind a disclosure that starts closed. It can hold secrets, so it is shown escaped and never stored or logged. Terminal colour codes are removed. swfactory keeps only the end of a long output, and the panel says so.
+- **What cannot be read** in a round is shown with its path and reason, and the rest of the page still shows. Both panels say how many older round folders were not read. If the task folder cannot be listed, both give its path and reason, and each reviewer says "cannot be read".
 
 ## Data model
 
@@ -174,7 +182,7 @@ Consequences to keep visible in the UI:
 | --- | --- | --- | --- |
 | Sign in | Crewboard's token and session | Sign in, sign out | Nothing |
 | Board | status.json of every task; title from spec.md; repo name from the registry | Open a task | Hand merges in Done before swfactory records them, agent strip, "Medium" risk (G1, G6, G15) |
-| Task detail | status.json, title from spec.md, that task's events (F08); verdict, checks and diff files of each round (F09, F10) | Start, stop (Release 3) | Live agent activity (G6), whether a build still runs (G14) |
+| Task detail | status.json, title from spec.md, that task's events (F08); verdicts and checks of the newest rounds, read since F09. The diff waits for F10 | Start, stop (Release 3) | Live agent activity (G6), whether a build still runs (G14) |
 | Spec approval | spec.md, status.json | Approve, send back (Release 2) | Files likely to change, required verdicts (G9) |
 | Inbox | Queue and badge: `needs_human`. "Also waiting": `awaiting_approval` and `would_merge` | Answer (Release 2) | Questions (G5) |
 | Merge review | spec.md, status.json, approver.json and other verdicts, factory.config.json | Merge, send back (Release 3) | Gate conditions, merge (G10) |
@@ -213,7 +221,7 @@ There is no connection to swfactory: Crewboard reads files. "Lost connection" th
 `watch(path)` in `app/reader.py` returns a value that differs from the earlier one when `board(path)` may give something else. It follows the reader rules above:
 
 - It opens only the repo folder, `.factory` and the task folders, and no file. For each task it compares the type, permissions, identity, size and times of `status.json` and `spec.md`, so a link or a FIFO is neither followed nor waited for.
-- It does not look at `events.jsonl`, `round-<n>` or `worktree`. swfactory writes `status.json` with every event, so Task detail learns of a new event from that.
+- It does not look at `events.jsonl`, `round-<n>` or `worktree`. swfactory writes `status.json` with every event, so Task detail learns of a new event from that. It also writes verdict files and `checks.json` before it rewrites `status.json`, so the same holds for verdicts and check results.
 - A repo that cannot be read gives a problem, as with `board(path)`. That is a result like any other.
 
 A **check** is one pass over the registered repos and `watch` for each of them. It runs off the event loop, 2 seconds after the previous one, and only while a stream is open. All streams share a check that is running, so one that hangs holds one thread.
@@ -236,7 +244,7 @@ An event is due at most 3 seconds after the previous one. The stream ends when i
 
 - **Data age**: the time since the browser last heard of a completed check. It is not the time since the last file change. A slow or failed check lets it grow without the connection counting as lost.
 - **Board**: replaced as one area, `#board`, which is everything below the heading. HTMX fetches `/` and swaps that area on `changed`, soon after each connection, and once a minute so that card ages move. Focus returns to the same card or region by its `id`, or goes to the main content if that is gone. The scroll positions are put back. A response that is not the Board is never swapped in, and the fetch is tried again after 5 seconds.
-- **Task detail**: replaced in the same way as one area, `#task`, which is everything below the app header. HTMX fetches the page's own address. If the fetch falls between swfactory's write of `status.json` and its append to the event log, the event appears at the next refresh, within 65 seconds. If the task can no longer be read (404), the last content stays with a note that says so, until a later fetch succeeds.
+- **Task detail**: replaced in the same way as one area, `#task`, which is everything below the app header. A check output that was opened stays open. HTMX fetches the page's own address. If the fetch falls between swfactory's write of `status.json` and its append to the event log, the event appears at the next refresh, within 65 seconds. If the task can no longer be read (404), the last content stays with a note that says so, until a later fetch succeeds.
 - **Other pages** are never replaced, so typed text is safe. The design's note to swap one card or panel at a time is met by these two areas, because neither holds a field to type in.
 - **HTMX** is loaded on the Board and Task detail only, with eval, script tags, its injected styles and its history turned off. It keeps only the path of the page, `/` or `/repos/<repo id>/tasks/<task id>`, in the tab's session storage.
 - **Lost connection or ended session**: `EventSource` cannot tell these apart. Before each connection the script asks for `/sign-in` without following a redirect. A redirect means that the session is valid, the form means that it has ended, and no answer means that Crewboard cannot be reached. The connection also counts as lost when a stream cannot be opened twice in a row or is silent for 10 seconds.

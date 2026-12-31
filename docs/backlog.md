@@ -153,13 +153,14 @@ Risk: **high**, set in its spec, because it changes `app/reader.py`, the main tr
 
 ### F09 Review verdicts, findings by file and line, check results
 Screen: Task detail.
-Risk: **low** · Control: no · Blocked by: G20 · Gate: no.
+Risk: **high**, set in its spec, because it extends `app/reader.py`, the main trust boundary, to two more kinds of file, shows check output, which can contain secrets, and has in-place updates and a layout that only a person can confirm · Control: no · Blocked by: nothing for what was built. Saying "not required" waits for G20 · Gate: no.
 
-- AC-1: Each reviewer's verdict for the current commit is shown; an older one is labelled with its round and commit.
-- AC-2: Findings show file, line, blocking or not, and message.
-- AC-3: A reviewer with no file shows "no verdict saved".
-- AC-4: Each check of each round shows its name, command, pass or fail and escaped output. Output is never stored or logged.
-- AC-5: An earlier round shows its finding count. Nothing claims the findings were fixed.
+- AC-1: Each reviewer's newest saved verdict is shown with its summary; one that is not for the current commit is labelled with its round and commit.
+- AC-2: All findings of a shown verdict are listed with file, line, blocking or not, and message.
+- AC-3: A reviewer with no file shows "no verdict saved". One whose newest file is refused shows "cannot be read", with the path and reason.
+- AC-4: A "Checks" panel, which the design does not draw, shows each check of each round that is read, with its name, command, pass or fail, exit code and escaped output. The output starts closed, stays open through updates once opened, and is never stored or logged.
+- AC-5: An earlier round shows only its finding count. Nothing claims the findings were fixed.
+- AC-6: Only the 10 newest round folders are read, and the page says how many older ones were not.
 
 ### F10 Diff viewer
 Screen: Task detail.
@@ -429,6 +430,7 @@ Every screen, state and action in `design/project`, except the "Prototype only" 
 | Stage timeline | F08 |
 | Live activity | F08 (recorded events only); live agent activity blocked (G6) |
 | Review verdicts, findings, earlier rounds | F09 |
+| Check results (not drawn) | F09 |
 | Finding opens its file | F10 |
 | Changed files, diff, inline reviewer note | F10 |
 
