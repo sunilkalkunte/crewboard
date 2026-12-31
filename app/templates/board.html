@@ -1,6 +1,12 @@
 {% extends "shell.html" %}
+{% block head %}
+<meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyEnabled":false,"timeout":30000}'>
+<script src="/static/htmx-2.0.11.min.js" defer></script>
+{{ super() }}
+{% endblock %}
 {% block main %}
 <h1>{{ screen }}</h1>
+<div id="board">
 {% if not repos %}
 {% include "first_run.html" %}
 {% else %}
@@ -18,7 +24,7 @@
   </ul>
 </section>
 {% endif %}
-<div class="columns" role="region" aria-label="Tasks" tabindex="0">
+<div class="columns" id="columns" role="region" aria-label="Tasks" tabindex="0">
   {% for name, cards in board.columns.items() %}
   <section aria-label="{{ name }}">
     <h2 class="col-head">{{ name }} · {{ cards | length }}</h2>
@@ -26,7 +32,7 @@
     <p>Holds only merges made by swfactory. A task merged by hand stays in Waiting on you.</p>
     {% endif %}
     {% for card in cards %}
-    <a class="card task" href="/repos/{{ card.repo.id }}/tasks/{{ card.id }}">
+    <a class="card task" id="task-{{ card.repo.id }}-{{ card.id }}" href="/repos/{{ card.repo.id }}/tasks/{{ card.id }}">
       <span class="row"><span class="chip {{ card.kind }}">{{ card.label }}</span><span class="mono">{{ card.age }}</span></span>
       <strong class="task-title">{{ card.title }}</strong>
       <span class="mono">{{ card.id }} · {{ card.repo.name }}</span>
@@ -40,4 +46,5 @@
 <p class="nothing">Nothing needs you.</p>
 {% endif %}
 {% endif %}
+</div>
 {% endblock %}

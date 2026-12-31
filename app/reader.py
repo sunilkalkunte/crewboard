@@ -24,6 +24,7 @@ SURROGATE = re.compile("[\ud800-\udfff]")  # cannot be written as UTF-8
 GONE = (errno.ENOENT, errno.ENOTDIR, errno.ELOOP)
 
 Missing = Literal["missing"]
+Mark = tuple[int, ...] | int | None  # what a file is like, or the number of a system error
 Reason = Literal[
     "invalid_id",
     "gone",  # the repo folder: not there, not a folder, or behind a link
@@ -300,6 +301,39 @@ def with_title(factory: int, name: str, found: Status | Missing | Problem) -> Ta
             return Task(found, title(read(folder, "spec.md", SMALL)))
     except (*BROKEN, UnicodeDecodeError):
         return None if found == "missing" else Task(found)
+
+
+def watch(path: str) -> dict[str, list[Mark]] | Missing | Problem:
+    """Differs from an earlier call when board() may give something else. Opens folders only."""
+
+    def use(factory: int) -> dict[str, list[Mark]] | Problem:
+        try:
+            return {name: marks(factory, name) for name in task_names(factory)}
+        except OSError:
+            return Problem(".factory", "unreadable")
+
+    return inside(path, use, "missing")
+
+
+def marks(factory: int, name: str) -> list[Mark]:
+    found = [mark(factory, name)]
+    if kind(factory, name) == stat.S_IFDIR:
+        try:
+            with opened(factory, name, FOLDER) as folder:
+                found += [mark(folder, "status.json"), mark(folder, "spec.md")]
+        except OSError as error:
+            found.append(error.errno)
+    return found
+
+
+def mark(folder: int, name: str) -> Mark:
+    try:
+        info = os.stat(name, dir_fd=folder, follow_symlinks=False)
+    except OSError as error:
+        return error.errno
+    if stat.S_ISDIR(info.st_mode):  # its times also change with files that the Board does not use
+        return info.st_mode, info.st_ino
+    return info.st_mode, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
 def title(spec: bytes) -> str | None:

@@ -17,7 +17,7 @@ One Python process on 127.0.0.1, serving one person's browser.
 | store | SQLite: registered repos and Crewboard's own actions | F03 |
 | reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06 |
 | views | Turns records into board, task, inbox, audit and metrics data | F06 onwards |
-| live | Watches the permitted files for changes and tells the browser over SSE which panel to fetch again | F07 |
+| live | Runs checks with the reader's `watch` and tells open pages over SSE that a check was completed, and whether the Board may have changed | F07 |
 | control | Calls swfactory's control interface and shows accepted or refused. Not started until swfactory ships it | F17 |
 
 ### Reader rules
@@ -192,4 +192,37 @@ With `"auto_merge": true` and `"pr": true`, as in this repository, swfactory mer
 
 There is no connection to swfactory: Crewboard reads files. "Lost connection" therefore means the browser has lost Crewboard, and the banner says "Connection to Crewboard lost".
 
-The server checks file modification times on an interval and sends an SSE message naming what changed. The browser swaps one card or panel at a time, so focus and typed text survive (design style sheet, HTMX notes). The pinned HTMX file does not include its SSE extension; F07 decides between pinning that extension and a few lines of `EventSource`.
+### Watching
+
+`watch(path)` in `app/reader.py` returns a value that differs from the earlier one when `board(path)` may give something else. It follows the reader rules above:
+
+- It opens only the repo folder, `.factory` and the task folders, and no file. For each task it compares the type, permissions, identity, size and times of `status.json` and `spec.md`, so a link or a FIFO is neither followed nor waited for.
+- It does not look at `events.jsonl`, `round-<n>` or `worktree`.
+- A repo that cannot be read gives a problem, as with `board(path)`. That is a result like any other.
+
+A **check** is one pass over the registered repos and `watch` for each of them. It runs off the event loop, 2 seconds after the previous one, and only while a stream is open. All streams share a check that is running, so one that hangs holds one thread.
+
+### Stream
+
+`GET /live` is an SSE stream and requires a session, like every page. Its events hold one fixed word and nothing from a repo:
+
+| Event | Means |
+| --- | --- |
+| `changed` | A check was completed, and the Board may differ. The first completed check of a stream always counts as a change |
+| `same` | A check was completed, and nothing changed |
+| `waiting` | A check is still running or has failed. Crewboard is there, but the data gets older |
+
+An event is due at most 3 seconds after the previous one. The stream ends when its session ends or Crewboard is stopping, so Ctrl+C does not wait for open tabs.
+
+### In the browser
+
+`app/static/live.js` runs on every signed-in page. It uses the browser's `EventSource`, not HTMX's SSE extension, which is not in the pinned file.
+
+- **Data age**: the time since the browser last heard of a completed check. It is not the time since the last file change. A slow or failed check lets it grow without the connection counting as lost.
+- **Board**: replaced as one area, `#board`, which is everything below the heading. HTMX fetches `/` and swaps that area on `changed`, soon after each connection, and once a minute so that card ages move. Focus returns to the same card or region by its `id`, or goes to the main content if that is gone. The scroll positions are put back. A response that is not the Board is never swapped in, and the fetch is tried again after 5 seconds.
+- **Other pages** are never replaced, so typed text is safe. The design's note to swap one card or panel at a time is met by this one area, because the Board holds no field to type in.
+- **HTMX** is loaded on the Board only, with eval, script tags, its injected styles and its history turned off. It keeps only the path of the Board, `/`, in the tab's session storage.
+- **Lost connection or ended session**: `EventSource` cannot tell these apart. Before each connection the script asks for `/sign-in` without following a redirect. A redirect means that the session is valid, the form means that it has ended, and no answer means that Crewboard cannot be reached. The connection also counts as lost when a stream cannot be opened twice in a row or is silent for 10 seconds.
+- **Ended session**: the tab goes to `/sign-in?ended`, which shows "Session ended" even when another tab's sign out has removed the cookie.
+- **While lost**: the banner is shown, the script tries every 5 seconds, and adding and removing a repo are off.
+- **Hidden tabs** close their stream and connect again when they become visible. A browser allows about six connections to one host, and each visible window holds one.
