@@ -5,17 +5,25 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from app.store import Store, data_folder
 from app.web import SCREENS, create_app
 
 PORT = 8765
 BASE = f"http://127.0.0.1:{PORT}"
 TOKEN = "the-real-access-token"
 COOKIE = f"crewboard_session_{PORT}"
+FIRST_RUN = (
+    "Board Add your first repository Crewboard runs on your machine and works on a branch. It "
+    "works through swfactory, which runs the agents and controls merging. Choose a local Git "
+    "repository with swfactory set up Check its test command in factory.config.json Set the "
+    "protected paths in factory.config.json Choose a repository"
+)
 STALE = "Go back, reload the page and try again."
 
 
 def new_client(person: str = "Dana Okafor", base: str = BASE) -> TestClient:
-    app = create_app(PORT, TOKEN, person)
+    # The folder is a temporary one, set in conftest.py.
+    app = create_app(PORT, TOKEN, person, Store(data_folder()))
     return TestClient(app, base_url=base, follow_redirects=False, raise_server_exceptions=False)
 
 
@@ -76,7 +84,7 @@ def test_localhost_is_accepted() -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        *SCREENS, "/docs", "/redoc", "/openapi.json", "/nothing", "/sign-in/", "/static",
+        *SCREENS, "/projects/add", "/projects/1/remove", "/docs", "/redoc", "/openapi.json", "/nothing", "/sign-in/", "/static",
         "//static/x",
     ],
 )
@@ -107,9 +115,7 @@ def test_signed_in_pages() -> None:
         page = client.get("/").text
         assert "&lt;b&gt;Dana&lt;/b&gt;" in page and "<b>" not in page
         main = page.split('<main id="main" tabindex="-1">')[1].split("</main>")[0]
-        assert re.sub(r"<[^>]*>", "", main).split() == [
-            "Board", "This", "screen", "is", "not", "built", "yet.",
-        ]  # fmt: skip
+        assert " ".join(re.sub(r"<[^>]*>", "", main).split()) == FIRST_RUN
         assert client.get("/sign-in").headers["location"] == "/"
 
 
@@ -374,6 +380,6 @@ def test_every_response_has_the_policy(client: TestClient) -> None:
 def test_pages_have_nothing_inline_and_no_other_host(client: TestClient) -> None:
     pages = [client.get("/sign-in").text, client.get("/sign-in?wrong").text]
     sign_in(client)
-    pages.extend(client.get(path).text for path in SCREENS)
+    pages.extend(client.get(path).text for path in [*SCREENS, "/projects/add"])
     for page in pages:
         assert not re.search(r"<style|\sstyle=|\son\w+=|<script(?! src=)|https?://", page)

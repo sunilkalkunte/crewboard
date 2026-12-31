@@ -1,0 +1,14 @@
+{% extends "shell.html" %}
+{% block title %}Remove repository{% endblock %}
+{% block main %}
+<h1>Remove repository</h1>
+<form class="card repo-form" method="post" action="/projects/{{ repo.id }}/remove">
+  <input type="hidden" name="csrf" value="{{ csrf }}" autocomplete="off">
+  <p><strong class="repo-name">{{ repo.name }}</strong><br><span class="mono repo-path">{{ repo.path }}</span></p>
+  <p>Crewboard will no longer show this repository. No files are deleted.</p>
+  <div class="actions">
+    <a class="btn" href="/projects">Cancel</a>
+    <button class="btn destructive">Remove</button>
+  </div>
+</form>
+{% endblock %}

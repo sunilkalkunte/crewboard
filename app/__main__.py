@@ -3,11 +3,13 @@
 import argparse
 import secrets
 import socket
+import sqlite3
 import subprocess
 import sys
 
 import uvicorn
 
+from app.store import NewerDatabase, Store, data_folder
 from app.web import create_app
 
 ADDRESS = "127.0.0.1"
@@ -41,6 +43,19 @@ def read_person() -> str:
     return name
 
 
+def open_store() -> Store:
+    try:
+        folder = data_folder()
+    except (ValueError, RuntimeError) as error:  # a relative folder, or no home folder
+        sys.exit(f"Crewboard cannot tell where to keep its database: {error}")
+    try:
+        return Store(folder)
+    except NewerDatabase:
+        sys.exit(f"The database in {folder} is from a newer version of Crewboard. Use that one.")
+    except (OSError, sqlite3.Error) as error:
+        sys.exit(f"Crewboard cannot use its database in {folder}: {error}.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app", description="Start Crewboard.")
     parser.add_argument("--port", type=port_number, default=8765, help="default: 8765")
@@ -51,6 +66,7 @@ def main() -> None:
             "terminal. Run it without redirecting the output."
         )
     person = read_person()
+    store = open_store()
     try:
         listener = socket.create_server((ADDRESS, port))
     except OSError as error:
@@ -58,7 +74,7 @@ def main() -> None:
 
     token = secrets.token_urlsafe(32)
     config = uvicorn.Config(
-        create_app(port, token, person),
+        create_app(port, token, person, store),
         access_log=False,
         log_level="warning",
         proxy_headers=False,
