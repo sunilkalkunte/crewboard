@@ -22,7 +22,7 @@ Any added line in `requirements.txt` or `pyproject.toml` sends a change to you. 
 | Q5 | F07 | The banner says "Connection to Crewboard lost" |
 | Q6 | F09, F10 | Crewboard may read `round-<n>/diff.patch` and `checks.json` |
 | Q7 | F15 | Metrics shows first-round pass rate and escalation rate, as counts; the other three show "Data missing". A finished task has a `gate` event, dated by the latest one |
-| Q8 | F06 | Four columns as drawn; Done says merges are not recorded yet |
+| Q8 | F06 | Four columns as drawn. Done says it holds only merges made by swfactory, now that auto-merge records them |
 | Q9 | F06, F12 | Empty states say "Nothing needs you." and "Nothing is escalated." |
 | Q10 | F03 | Crewboard may check that `.git` exists |
 
@@ -94,7 +94,7 @@ Risk: **low** · Control: no · Blocked by: G8 for the version · Gate: no.
 
 ### F05 Read status files and the event log safely
 Screen: none. Design gap: no state for a broken file.
-Risk: **low** by swfactory's definition, but this is the main trust boundary: review it closely · Control: no · Gate: no.
+Risk: **high**, set in its spec, because this is the main trust boundary · Control: no · Gate: no.
 
 - AC-1: Only the permitted paths are opened.
 - AC-2: A symlink or id that leads outside the repo is refused.
@@ -104,9 +104,14 @@ Risk: **low** by swfactory's definition, but this is the main trust boundary: re
 - AC-6: A broken event line is skipped and counted; the other lines are kept.
 - AC-7: Unexpected types and unknown states are reported, not guessed.
 
+Known gaps in F05 as merged (PR #5).
+
+- Every line of `events.jsonl` is parsed on each call, so a 10 MiB file of very short broken lines can use a lot of CPU. See F06.
+- A socket placed directly in `.factory` has no automated test.
+
 ### F06 Board with four columns, card details and empty state
 Screen: Board; States "Empty board".
-Risk: **low** · Control: no · Blocked by: G1 (Done), G6 (agent strip), G15 (medium risk) · Gate: no.
+Risk: **low** · Control: no · Blocked by: G1 (hand merges in Done), G6 (agent strip), G15 (medium risk) · Gate: no.
 
 - AC-1: Tasks from every registered repo appear in the column given by the mapping in architecture.md.
 - AC-2: A card shows state chip, age, title, id, repo, round and risk (low or high).
@@ -115,8 +120,10 @@ Risk: **low** · Control: no · Blocked by: G1 (Done), G6 (agent strip), G15 (me
 - AC-5: A task whose files cannot be read is shown as unreadable, not dropped.
 - AC-6: Titles and other repo text are escaped.
 - AC-7: A card opens Task detail.
-- AC-8: The Done column says that merges are not recorded yet.
+- AC-8: The Done column says that it holds only merges made by swfactory. A task merged by hand stays in Waiting on you.
 - AC-9: No task action buttons (New task, Stop, Approve, Merge) are shown.
+
+Carried over from F05, for the F06 spec: the Board is the first page to call the reader. Do not call it on the event loop, and consider a limit on event lines.
 
 ### F07 Live updates, last updated time, lost connection
 Screen: all; States "Lost connection".
