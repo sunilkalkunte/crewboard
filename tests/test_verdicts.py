@@ -521,8 +521,9 @@ def test_color_codes_are_removed(client: TestClient, repo: Path) -> None:
     output = "\x1b[1;31mred\x1b[0m \x1b[38;2;1;2;3mx\x1b[m\x1b[K [31m [ok] \x1b[" + "1" * 20
     checks(repo, 1, {"output": output})
     assert '<pre class="mono">\nred x [31m [ok] \x1b[' in panel(client, "Checks")
-    checks(repo, 1, {"output": "\x1b[" * 2_000_000})  # soon enough
-    page(client)
+    for part in ("\x1b[" * 1_000_000, "\x1b[" + "1" * 5_000_000):  # soon enough
+        checks(repo, 1, {"output": part})
+        assert part in client.get(PAGE).text
 
 
 # AC-18
