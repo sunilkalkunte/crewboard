@@ -1,0 +1,11 @@
+# Changelog
+
+There is no release yet.
+
+## Unreleased
+
+- Sign in with a local access token, with protection against cross-site requests.
+- Light and dark themes.
+- Add, remove and check repositories.
+- A Board of tasks across repositories, updated live.
+- Task detail with stages, agent activity, review verdicts and check results.

@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest something Crewboard should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Planned features are listed in docs/backlog.md. Check there first.
+  - type: textarea
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: What would you like to happen?
