@@ -1,0 +1,3 @@
+{% macro need_link(need) %}
+<a class="btn" id="need-{{ need.card.repo.id }}-{{ need.card.id }}" href="{{ need.address }}" aria-label="{{ need.link }}: {{ need.card.id }}, {{ need.card.repo.name }}">{{ need.link }}</a>
+{% endmacro %}

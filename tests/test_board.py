@@ -117,7 +117,7 @@ def test_states_and_columns(client: TestClient, repo: Path) -> None:
     for number, (state, *_) in enumerate(STATES):
         save(repo, f"{number:03}-x", state=state, updated=ago(hours=number + 1))
     page = board(client)
-    assert "<h1>Board</h1>" in page and "not built" not in page
+    assert "<h1>3 things need you.</h1>" in page and "not built" not in page
     found = columns(page)
     for name in COLUMNS:
         rows = [(n, row) for n, row in enumerate(STATES) if row[1] == name]
@@ -257,12 +257,12 @@ def test_the_empty_state(client: TestClient, repo: Path) -> None:
     for name in (".factory", ".factory/002-b"):
         page = board(client)
         assert [len(found) for found in columns(page).values()] == [0, 0, 0, 0]
-        assert page.count(f'<p class="nothing">{EMPTY}</p>') == 1
+        assert f"<h1>{EMPTY}</h1>" in page and page.count(EMPTY) == 1
         assert PANEL not in page and UNREAD not in page
         assert not re.search(r"<(a|button)\b", page)
         (repo / name).mkdir()
     save(repo, state="merged")
-    assert EMPTY not in board(client)
+    assert f"<h1>{EMPTY}</h1>" in board(client)
     write(repo, STATUS, "")
     assert EMPTY not in board(client) and len(unread(client)) == 1
     remove(client, 1)
@@ -457,7 +457,7 @@ def test_the_done_note_and_no_actions(client: TestClient, repo: Path) -> None:
     page = board(client)
     assert DONE in page.split('aria-label="Done"')[1]
     assert page.count(DONE) == 1
-    assert len(re.findall("<a ", page)) == len(STATES)
+    assert len(re.findall("<a ", page)) == len(STATES) + 3  # the rows of "Needs you now"
     for shown in (page, client.get("/repos/1/tasks/000-x").text.split("</header>")[1]):
         assert not re.search(r"<(button|form|input)\b|New task|Stop", shown)
 
@@ -616,7 +616,8 @@ def test_the_reader_runs_off_the_event_loop(
     monkeypatch.setattr(reader, "status", recorded)
     client.get("/")
     client.get("/repos/1/tasks/001-a")
-    assert len(threads) == 3 and threads[0] not in threads[1:]
+    # Task detail reads the tasks as well, for the badge.
+    assert len(threads) == 4 and threads[0] not in threads[1:]
 
 
 def test_a_valid_status_is_a_record(repo: Path) -> None:

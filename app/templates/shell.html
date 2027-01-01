@@ -9,7 +9,11 @@
   <span class="logo"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M1 2h16v3.5H1zM1 7.25h11v3.5H1zM1 12.5h6V16H1z" fill="currentColor"></path></svg>Crewboard</span>
   <nav aria-label="Main">
     {% for path, name in screens.items() %}
+    {% if name == "Inbox" %}
+    <a class="btn" id="to-inbox" href="{{ path }}" aria-label="{{ board.inbox_label }}"{% if name == screen %} aria-current="page"{% endif %}>{{ name }}<span class="chip need" id="inbox-count"{% if not board.escalated %} hidden{% endif %}>{{ board.escalated | length or "" }}</span></a>
+    {% else %}
     <a class="btn" href="{{ path }}"{% if name == screen %} aria-current="page"{% endif %}>{{ name }}</a>
+    {% endif %}
     {% endfor %}
   </nav>
   <span class="chip ok" id="live" hidden></span>

@@ -36,6 +36,12 @@ WHY: dict[Reason, str] = {
     "unsupported_version": "This file uses a format version that Crewboard does not support.",
     "unexpected": "This file has unexpected content.",
 }
+# state of a task that waits for the person: what is needed, the link's text, the page under the task
+NEEDS = {
+    "awaiting_approval": ("Approve the spec", "Review spec", "/spec"),
+    "would_merge": ("Ready to merge", "Open task", ""),
+    "needs_human": ("Needs human: check the task", "Open task", ""),
+}
 MINUTE = timedelta(minutes=1)
 
 
@@ -48,6 +54,17 @@ class Card(NamedTuple):
     age: str
     round: str
     risk: str | None
+
+
+class Need(NamedTuple):
+    """A task that waits for the person. The reasons are untrusted: escape them, never store or log."""
+
+    card: Card
+    state: str
+    what: str
+    link: str
+    address: str
+    reasons: list[str]
 
 
 class Unread(NamedTuple):
@@ -63,7 +80,40 @@ class Unread(NamedTuple):
 class Board(NamedTuple):
     columns: dict[str, list[Card]]
     unread: list[Unread]
-    empty: bool
+    waiting: list[Need]  # longest ago first
+
+    @property
+    def headline(self) -> str:
+        if self.waiting:
+            count = len(self.waiting)
+            return "1 thing needs you." if count == 1 else f"{count} things need you."
+        if self.unread:
+            return "Nothing needs you in the tasks Crewboard could read."
+        return "Nothing needs you."
+
+    @property
+    def escalated(self) -> list[Need]:
+        return self.only("needs_human")
+
+    @property
+    def inbox_label(self) -> str:
+        """The accessible name of the Inbox link."""
+        count = len(self.escalated)
+        if not count:
+            return "Inbox"
+        return f"Inbox, {count} {'task needs' if count == 1 else 'tasks need'} a human"
+
+    @property
+    def also(self) -> list[tuple[str, str]]:
+        """What the Inbox counts but does not list: a word for the element id, and the text."""
+        counts = [
+            ("spec", len(self.only("awaiting_approval"))),
+            ("merge", len(self.only("would_merge"))),
+        ]
+        return [(word, f"{n} {word}{'' if n == 1 else 's'}") for word, n in counts if n]
+
+    def only(self, state: str) -> list[Need]:
+        return [need for need in self.waiting if need.state == state]
 
 
 def board(repos: list[Repo]) -> Board:
@@ -92,16 +142,24 @@ def board(repos: list[Repo]) -> Board:
         return since is None, since or timedelta(), repo.name, repo.path, name
 
     columns: dict[str, list[Card]] = {name: [] for name in COLUMNS}
+    waiting: list[tuple[timedelta | None, Need]] = []
     for repo, name, title, status in sorted(records, key=order):
         column, label, kind = STATES[status.state]
         since = age(status.updated, now)
-        columns[column].append(
-            Card(
-                repo, name, title, label, kind, shown_age(since), shown_round(status.round),
-                status.risk,
-            )
+        card = Card(
+            repo, name, title, label, kind, shown_age(since), shown_round(status.round),
+            status.risk,
         )  # fmt: skip
-    return Board(columns, unread, not records and not unread)
+        columns[column].append(card)
+        if status.state in NEEDS:
+            what, link, below = NEEDS[status.state]
+            if status.state == "awaiting_approval" and status.risk:
+                what += f" ({status.risk} risk)"
+            address = f"/repos/{repo.id}/tasks/{name}{below}"
+            waiting.append((since, Need(card, status.state, what, link, address, status.reasons)))
+    # The sort is stable, so ties stay in the order of the cards: repo name, repo path, task id.
+    waiting.sort(key=lambda entry: (entry[0] is None, -(entry[0] or timedelta())))
+    return Board(columns, unread, [need for _, need in waiting])
 
 
 def explained(repo: Repo, name: str | None, problem: Problem) -> Unread:

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import (
+    JSONResponse,
     PlainTextResponse,
     RedirectResponse,
     Response,
@@ -33,6 +34,7 @@ SCREENS = {
     "/projects": "Projects",
 }
 BOARD = "/"
+INBOX = "/inbox"
 PROJECTS = "/projects"
 
 
@@ -58,30 +60,46 @@ def create_app(
     async def refused(request: Request, error: HTTPException) -> Response:
         return PlainTextResponse(error.detail, error.status_code, error.headers)
 
-    def page(
+    async def page(
         request: Request, template: str, path: str, status: int = 200, **context: object
     ) -> Response:
+        repos = store.repos()
         context |= {
+            "registered": repos,
             "screens": SCREENS,
             "screen": SCREENS[path],
             "person": person,
             "csrf": access.session_csrf(request),
         }
-        return templates.TemplateResponse(request, template, context, status)
+
+        def shown() -> Response:
+            # Every page reads the tasks, for the badge in its header.
+            context["board"] = board(repos)
+            return templates.TemplateResponse(request, template, context, status)
+
+        # In another thread, because it reads files, and because a task or a spec can be long.
+        return await run_in_threadpool(shown)
 
     async def not_built(request: Request) -> Response:
-        return page(request, "not_built.html", request.scope["path"])
+        return await page(request, "not_built.html", request.scope["path"])
 
     for path in SCREENS:
-        if path not in (BOARD, PROJECTS):
+        if path not in (BOARD, INBOX, PROJECTS):
             app.get(path)(not_built)
 
     @app.get(BOARD)
     async def board_page(request: Request) -> Response:
-        repos = store.repos()
-        # In another thread, as on Projects.
-        found = await run_in_threadpool(board, repos)
-        return page(request, "board.html", BOARD, repos=repos, board=found)
+        return await page(request, "board.html", BOARD)
+
+    @app.get(INBOX)
+    async def inbox_page(request: Request) -> Response:
+        return await page(request, "inbox.html", INBOX)
+
+    @app.get(f"{INBOX}/count")
+    async def inbox_count() -> Response:
+        """What an open page needs to update its badge."""
+        found = await run_in_threadpool(board, store.repos())
+        return JSONResponse({"count": len(found.escalated), "label": found.inbox_label})
 
     @app.get("/live")
     async def live(request: Request) -> Response:
@@ -95,26 +113,24 @@ def create_app(
         found = await run_in_threadpool(detail, find(repo_id), task_id)
         if not found:
             raise HTTPException(404)
-        # In another thread too, because a task can have very many events.
-        return await run_in_threadpool(page, request, "task.html", BOARD, task=found)
+        return await page(request, "task.html", BOARD, task=found)
 
     @app.get("/repos/{repo_id}/tasks/{task_id}/spec")
     async def spec_page(request: Request, repo_id: str, task_id: str) -> Response:
         found = await run_in_threadpool(view, find(repo_id), task_id)
         if not found:
             raise HTTPException(404)
-        # In another thread too, because a spec can be long.
-        return await run_in_threadpool(page, request, "spec.html", BOARD, spec=found)
+        return await page(request, "spec.html", BOARD, spec=found)
 
     @app.get(PROJECTS)
     async def projects(request: Request) -> Response:
         # In another thread, so that a repo with large files does not hold up the other pages.
         repos = [(repo, await run_in_threadpool(check, repo.path)) for repo in store.repos()]
-        return page(request, "projects.html", PROJECTS, repos=repos)
+        return await page(request, "projects.html", PROJECTS, repos=repos)
 
     @app.get(f"{PROJECTS}/add")
     async def add_page(request: Request) -> Response:
-        return page(request, "add_repo.html", PROJECTS)
+        return await page(request, "add_repo.html", PROJECTS)
 
     @app.post(f"{PROJECTS}/add")
     async def add(request: Request) -> Response:
@@ -123,7 +139,9 @@ def create_app(
         try:
             store.add(typed, person)
         except Refused as error:
-            return page(request, "add_repo.html", PROJECTS, 422, typed=typed, error=str(error))
+            return await page(
+                request, "add_repo.html", PROJECTS, 422, typed=typed, error=str(error)
+            )
         return RedirectResponse(PROJECTS, 303)
 
     def find(repo_id: str) -> Repo:
@@ -135,7 +153,7 @@ def create_app(
 
     @app.get(f"{PROJECTS}/{{repo_id}}/remove")
     async def remove_page(request: Request, repo_id: str) -> Response:
-        return page(request, "remove_repo.html", PROJECTS, repo=find(repo_id))
+        return await page(request, "remove_repo.html", PROJECTS, repo=find(repo_id))
 
     @app.post(f"{PROJECTS}/{{repo_id}}/remove")
     async def remove(repo_id: str) -> Response:
