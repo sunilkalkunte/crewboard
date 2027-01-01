@@ -20,7 +20,8 @@ let reported = 0; // when the last completed check was reported
 let retryAt = 0;
 let refreshAt = Infinity;
 let loading = false;
-let kept = null; // the focus, scroll positions and open outputs from before a swap
+let kept = null; // the focus, scroll positions and open outputs and diff from before a swap
+let file = null; // the id of the button of the chosen file in the diff
 let signedOut = 0; // when "Sign out" was pressed here
 
 function disconnect() {
@@ -142,11 +143,37 @@ async function refresh() {
   // HTMX has put the focus back on an element with the same id, if there is one.
   if (kept.focus && document.activeElement === document.body) {
     const link = kept.focus.matches(FIRST_RUN) && area.querySelector(FIRST_RUN);
-    (link || main).focus({ preventScroll: true });
+    // HTMX cannot focus what was still hidden.
+    const same = kept.focus.id && document.getElementById(kept.focus.id);
+    (link || same || main).focus({ preventScroll: true });
   }
   document.getElementById("columns")?.scrollTo(kept.sideways, 0);
   scrollTo(kept.x, kept.y);
 }
+
+function choose(button) {
+  for (const one of area.querySelectorAll(".files button")) {
+    one.setAttribute("aria-pressed", one === button);
+    document.getElementById(one.getAttribute("aria-controls")).hidden = one !== button;
+  }
+}
+
+function shownLines() {
+  return area.querySelector(".file:not([hidden]) .lines");
+}
+
+area?.addEventListener("click", (event) => {
+  const link = event.target.closest('a[href^="#file-"]');
+  const button = link
+    ? document.getElementById(link.hash.slice(1))
+    : event.target.closest(".files button");
+  if (!button) return;
+  choose(button);
+  if (!link) return;
+  event.preventDefault(); // the address stays as it is
+  document.getElementById("diff").scrollIntoView();
+  button.focus();
+});
 
 area?.addEventListener("htmx:beforeSwap", (event) => {
   const { xhr } = event.detail;
@@ -156,20 +183,28 @@ area?.addEventListener("htmx:beforeSwap", (event) => {
   // The next swap hides the note again.
   if (task && here && xhr.status === 404) document.getElementById("stale").hidden = false;
   if (!event.detail.shouldSwap) return;
+  // Kept also while a diff cannot be read.
+  file = area.querySelector(".files [aria-pressed=true]")?.id ?? file;
   kept = {
     focus: area.contains(document.activeElement) && document.activeElement,
     sideways: document.getElementById("columns")?.scrollLeft ?? 0,
+    across: shownLines()?.scrollLeft ?? 0,
     x: scrollX,
     y: scrollY,
     open: [...area.querySelectorAll("details[open]")].map((output) => output.id),
   };
 });
 
-// At once, so that the page is never drawn with these outputs closed.
+// At once, so that the page is never drawn with these outputs closed or another file shown.
 area?.addEventListener("htmx:afterSwap", () => {
-  if (!kept?.open.length) return;
+  if (!kept?.open) return;
   for (const id of kept.open) document.getElementById(id)?.setAttribute("open", "");
-  kept.open = []; // this event comes once for each new element
+  kept.open = null; // this event comes once for each new element
+  const button = document.getElementById(file);
+  if (button) {
+    choose(button);
+    shownLines()?.scrollTo(kept.across, 0);
+  }
   scrollTo(kept.x, kept.y);
 });
 

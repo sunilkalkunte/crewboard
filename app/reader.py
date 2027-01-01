@@ -21,6 +21,33 @@ ROUND = re.compile("round-([1-9][0-9]*)")
 ROUNDS = 10  # of a task, the newest
 REVIEWERS = ("security", "code", "ux", "approver")
 LONGEST_TITLE = 200
+LONGEST_DIFF = 1500  # lines of one file
+# What git writes before the lines of a file, in its order
+HEADER = re.compile(r"""diff --git (?P<names>.+)
+(?:(?P<kind>new|deleted) file mode [0-7]+
+|(?P<mode>old) mode [0-7]+
+new mode [0-7]+
+)?(?:similarity index (?P<alike>[0-9]+)%
+(?P<moved>rename|copy) from (?P<was>.+)
+(?P=moved) to (?P<now>.+)
+|dissimilarity index [0-9]+%
+)?(?:index (?P<before>[0-9a-f]+)\.\.(?P<after>[0-9a-f]+)(?: [0-7]+)?
+)?(?:Binary files (?P<binary>.+) differ
+|--- (?P<minus>.+)
+\+\+\+ (?P<plus>.+)
+(?=@@ ))?""")
+HUNK = re.compile(
+    r"(@@ -([0-9]{1,9})(?:,([0-9]{1,9}))? \+([0-9]{1,9})(?:,([0-9]{1,9}))? @@.*)\n"
+)
+NO_NEWLINE = "\\ No newline at end of file"
+MOVES = {"new": "added", "deleted": "deleted", "rename": "renamed", "copy": "copied"}
+EMPTY = (  # the hash of an empty file, in both of git's formats
+    "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+    "473a0f4c3be8a93681a267e3b1e9a7dcda1185436fe141f7749120a303721813",
+)
+QUOTED = re.compile(r'"((?:[^"\\]|\\(?:[abtnvfr"\\]|[0-3][0-7]{2}))*+)"')
+ESCAPE = re.compile(rb"\\([0-7]{3}|.)")
+ESCAPES = dict(zip(b'abtnvfr"\\', b'\a\b\t\n\v\f\r"\\', strict=True))
 # O_PATH on Linux, and O_SEARCH on macOS, which Python does not name. Neither needs permission to
 # list the folder. With O_NOFOLLOW, a link is refused.
 FOLDER = getattr(os, "O_PATH", 0x40000000) | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -40,6 +67,7 @@ Reason = Literal[
     "too_large",
     "empty",
     "invalid",  # not a JSON object
+    "not_diff",
     "unsupported_version",
     "unexpected",  # content: the problem names the field
 ]
@@ -147,10 +175,30 @@ class Results(NamedTuple):
     results: list[Result]
 
 
+class Line(NamedTuple):
+    sign: str  # "+", "-" or " ", "@" for the start of a hunk, "\\" for a missing final newline
+    text: str
+    old: int | None = None
+    new: int | None = None
+
+
+class File(NamedTuple):
+    """A changed file in a diff. Its text is untrusted, and can hold secrets: never store or log it."""
+
+    path: str  # the new one, unless it is deleted
+    kind: str  # "added", "deleted", "renamed", "copied" or ""
+    was: str  # the old path of a renamed or copied file
+    binary: bool
+    added: int
+    removed: int
+    lines: list[Line] | None  # None: more than LONGEST_DIFF
+
+
 class Round(NamedTuple):
     number: int
     reviews: dict[str, Review | Missing | Problem]  # by reviewer
     checks: Results | Missing | Problem
+    diff: list[File] | Missing | Problem = "missing"  # read for the latest round that has one
 
 
 class Rounds(NamedTuple):
@@ -348,7 +396,7 @@ def task_events(path: str, task_id: str) -> EventLog | Missing | Problem:
 
 
 def task_rounds(path: str, task_id: str) -> Rounds | Problem:
-    """The verdicts and check results of one task."""
+    """The verdicts, check results and newest diff of one task."""
     if not TASK.fullmatch(task_id):
         return Problem(None, "invalid_id")
     return inside(path, lambda folder: rounds(folder, task_id), Rounds([]))
@@ -534,30 +582,37 @@ def rounds(factory: int, name: str) -> Rounds | Problem:
             with opened(task, ".", os.O_RDONLY | os.O_DIRECTORY) as listing:
                 names = filter(None, map(ROUND.fullmatch, os.listdir(listing)))
             numbers = sorted((int(name[1]) for name in names), reverse=True)
-            found = [one_round(task, path, number) for number in numbers[:ROUNDS]]
+            found: list[Round] = []
+            for number in numbers[:ROUNDS]:
+                wanted = all(one.diff == "missing" for one in found)
+                if one := one_round(task, path, number, wanted):
+                    found.append(one)
     except FileNotFoundError:
         return Rounds([])
     except Broken as error:
         return Problem(path, error.reason)
-    return Rounds([one for one in found if one], len(numbers[ROUNDS:]))
+    return Rounds(found, len(numbers[ROUNDS:]))
 
 
-def one_round(task: int, path: str, number: int) -> Round | None:
+def one_round(task: int, path: str, number: int, wanted: bool) -> Round | None:
     """None: the folder holds neither a verdict file nor a checks.json."""
     name = f"round-{number}"
     path = f"{path}/{name}"
     try:
         with below(task, name) as folder:
-            reviews = {reviewer: review(folder, path, reviewer) for reviewer in REVIEWERS}
+            reviews: dict[str, Review | Missing | Problem] = {
+                reviewer: review(folder, path, reviewer) for reviewer in REVIEWERS
+            }
             checks = results(folder, path)
+            if all(found == "missing" for found in (checks, *reviews.values())):
+                return None
+            return Round(number, reviews, checks, diff(folder, path) if wanted else "missing")
     except FileNotFoundError:
         return None
     except Broken as error:
         problem = Problem(path, error.reason)
-        return Round(number, dict.fromkeys(REVIEWERS, problem), problem)
-    if all(found == "missing" for found in (checks, *reviews.values())):
-        return None
-    return Round(number, reviews, checks)
+        reviews = dict.fromkeys(REVIEWERS, problem)
+        return Round(number, reviews, problem, problem if wanted else "missing")
 
 
 def review(folder: int, path: str, reviewer: str) -> Review | Missing | Problem:
@@ -576,6 +631,115 @@ def results(folder: int, path: str) -> Results | Missing | Problem:
     return Results(
         found["sha"], [Result(*(one[name] for name in RESULT)) for one in found["results"]]
     )
+
+
+def diff(folder: int, path: str) -> list[File] | Missing | Problem:
+    try:
+        with explained(folder, "diff.patch", stat.S_IFREG):
+            data = read(folder, "diff.patch", LARGE)
+        return list(changed(data.decode(errors="replace")))
+    except FileNotFoundError:
+        return "missing"
+    except Broken as error:
+        return Problem(f"{path}/diff.patch", error.reason)
+
+
+def changed(patch: str) -> Iterator[File]:
+    """The files of a patch. Anything that git would not write refuses it, so nothing is left out."""
+    place = 0
+    while place < len(patch):
+        header = HEADER.match(patch, place)
+        if not header:
+            raise Broken("not_diff")
+        path, was = paths(header)
+        lines, added, removed, place = hunks(patch, header.end())
+        if lines != [] and not header["minus"]:
+            raise Broken("not_diff")
+        kind = MOVES.get(header["moved"] or header["kind"], "")
+        yield File(path, kind, was, bool(header["binary"]), added, removed, lines)
+
+
+def paths(header: re.Match[str]) -> tuple[str, str]:
+    """The path of a file, and its old one if it moved. Every place that names them must agree."""
+    was, now = header["was"], header["now"]
+    if not header["moved"]:  # both names are the same, so each is half of the line
+        name = header["names"][: len(header["names"]) // 2]
+        was = now = name.replace("a/", "", 1)
+    old, new = (
+        f'"{side}{name[1:]}' if name.startswith('"') else side + name
+        for side, name in (("a/", was), ("b/", now))
+    )
+    ends = (
+        "/dev/null" if header["kind"] == "new" else old,
+        "/dev/null" if header["kind"] == "deleted" else new,
+    )
+    if header["minus"]:  # a name with a space ends in a tab here
+        right = ends == (header["minus"].removesuffix("\t"), header["plus"].removesuffix("\t"))
+    elif header["binary"]:
+        right = header["binary"] == " and ".join(ends)
+    elif header["before"]:  # without lines, the content must be empty
+        hashes = (header["before"], header["after"])
+        right = all(not one.strip("0") or any(e.startswith(one) for e in EMPTY) for one in hashes)
+    else:
+        right = header["alike"] == "100" or bool(header["mode"] and not header["moved"])
+    if not right or header["names"] != f"{old} {new}":
+        raise Broken("not_diff")
+    return unquoted(now), unquoted(was) if header["moved"] else ""
+
+
+def unquoted(name: str) -> str:
+    if name.startswith('"'):
+        quoted = QUOTED.fullmatch(name)
+        if not quoted:
+            raise Broken("not_diff")
+        name = ESCAPE.sub(
+            lambda one: bytes([int(one[1], 8) if len(one[1]) == 3 else ESCAPES[one[1][0]]]),
+            quoted[1].encode(),
+        ).decode(errors="replace")
+    if not name:
+        raise Broken("not_diff")
+    return name
+
+
+def hunks(patch: str, place: int) -> tuple[list[Line] | None, int, int, int]:
+    """The lines of a file, how many are added and removed, and where the next file starts."""
+    lines: list[Line] = []
+    counts = {"+": 0, "-": 0, " ": 0}
+    total = 0
+    old = new = 1
+    while hunk := HUNK.match(patch, place):
+        place = hunk.end()
+        olds, news = int(hunk[3] or 1), int(hunk[5] or 1)
+        # Without lines of its own, a side gives the number of the line before.
+        starts = int(hunk[2]) + (not olds), int(hunk[4]) + (not news)
+        if starts[0] < old or starts[1] < new or not olds + news:
+            raise Broken("not_diff")
+        old, new = starts
+        last_old, last_new = old + olds, new + news
+        line = Line("@", hunk[1])
+        lines.append(line)
+        while old < last_old or new < last_new or patch.startswith("\\", place):
+            end = patch.find("\n", place)
+            sign = patch[place] if end > place else " "  # git can leave out the space
+            text = patch[place + 1 : end]
+            if end < 0 or sign not in "+- \\":
+                raise Broken("not_diff")
+            if sign == "\\":
+                if patch[place:end] != NO_NEWLINE or line.sign in "@\\":
+                    raise Broken("not_diff")
+                line = Line(sign, NO_NEWLINE)
+            else:
+                line = Line(sign, text, None if sign == "+" else old, None if sign == "-" else new)
+                counts[sign] += 1
+                total += 1
+            place = end + 1
+            old += sign in "- "
+            new += sign in "+ "
+            if old > last_old or new > last_new:
+                raise Broken("not_diff")
+            if total <= LONGEST_DIFF:
+                lines.append(line)
+    return lines if total <= LONGEST_DIFF else None, counts["+"], counts["-"], place
 
 
 def unversioned(

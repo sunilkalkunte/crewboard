@@ -137,3 +137,21 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 .summary,.check pre{white-space:pre-wrap}
 .check summary{width:fit-content;min-height:24px;line-height:24px;color:var(--ac);cursor:pointer}
 .check pre{margin:4px 0 0;padding:8px 10px;background:var(--sf2);border-radius:6px}
+
+.pair{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.pair>*{flex:1 1 360px;min-width:0}
+.pair>#diff{flex:999 1 620px}
+.rounds .files{flex-direction:row;flex-wrap:wrap;gap:6px}
+.files .btn{min-width:0;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+.files [aria-pressed=true]{background:var(--sf2);border-color:var(--ink)}
+.file,.file>.part+*{border-top:1px solid var(--ln)}
+.lines{container-type:inline-size;overflow-x:auto;padding:6px 0;overflow-wrap:normal}
+.lines:focus-visible{outline-offset:-2px}
+.lines>div{width:max-content;min-width:100%}
+.lines .mono{display:grid;grid-template-columns:minmax(40px,max-content) minmax(40px,max-content) 18px 1fr;white-space:pre;padding:1px 12px 1px 0}
+.lines .mono>*{color:var(--mut);text-align:right}
+.lines .mono>:nth-child(3){color:inherit;text-align:center}
+.lines .mono>:last-child{color:var(--ink);text-align:left}
+.lines .aside{display:block;padding-left:98px;color:var(--mut)}
+.note{padding:8px 10px;border:1px solid var(--bad);border-radius:6px;overflow-wrap:anywhere}
+.lines .note{position:sticky;left:98px;box-sizing:border-box;width:fit-content;max-width:calc(100cqw - 110px);margin:4px 12px 6px 98px}

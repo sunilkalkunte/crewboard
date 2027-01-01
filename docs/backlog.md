@@ -164,12 +164,13 @@ Risk: **high**, set in its spec, because it extends `app/reader.py`, the main tr
 
 ### F10 Diff viewer
 Screen: Task detail.
-Risk: **low** · Control: no · Blocked by: nothing · Gate: no.
+Risk: **high**, set in its spec, because it extends `app/reader.py`, the main trust boundary, to one more file, adds a parser for untrusted text, shows a diff, which can contain secrets, and has file choice, links, in-place updates and a layout that only a person can confirm · Control: no · Blocked by: nothing · Gate: no.
 
-- AC-1: The changed files of a round's `diff.patch` are listed and one can be chosen.
+- AC-1: The newest `diff.patch` of the rounds read is shown with its round and commit. Its changed files are buttons, and one is shown at a time. A file or patch that is refused gives its path and reason, and no older diff.
 - AC-2: Lines show old and new numbers and an added or removed sign, not color alone.
-- AC-3: A finding is shown at its file and line.
-- AC-4: Diff text is escaped; binary and very large files are summarised.
+- AC-3: A finding of a verdict for the same commit is shown under its line, or above the file when the diff does not show that line. In "Review verdicts" it links to its file.
+- AC-4: Diff text is escaped, and never stored or logged. Binary files and files of more than 1,500 diff lines are summarised. A patch over 10 MiB is not read.
+- AC-5: The chosen file, the focus and the scroll positions stay through an update.
 
 ### F11 Spec view: acceptance criteria and risk level
 Screen: Spec approval (view only).

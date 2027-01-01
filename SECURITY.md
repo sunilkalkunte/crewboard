@@ -29,6 +29,8 @@ These are known and not fixed. You do not need to report them again.
   adding it can block every page, and repeated retries from the Board can use up the server's threads.
 - **Very large event logs.** A repository with a very large `.factory/events.jsonl` can make pages
   slow, most of all Projects, which reads every line. Files over 10 MiB are not read.
+- **Very large diffs.** A `diff.patch` near 10 MiB with many files can make Task detail slow. Only a
+  single file (1,500 lines) and the whole patch (10 MiB) are limited, not the total lines shown.
 - **Shared data folder.** If `CREWBOARD_DATA_DIR` names a folder that other users can write to, they
   can redirect or read the database. The default, `~/.crewboard`, is private when Crewboard creates
   it.
