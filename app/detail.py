@@ -383,18 +383,26 @@ def moment(time: str) -> datetime | None:
 
 def activity(events: list[Event]) -> list[tuple[str, str, list[Entry]]]:
     columns: dict[str, list[Event]] = {role: [] for role in ROLES}
-    seen: dict[tuple[int, str, str | None, str], int] = {}
-    build = 0
-    for event in events:
-        column = columns[event.actor]
-        build += event.action == "build_started"
-        if event.action == "verdict":
-            place = seen.setdefault((build, event.actor, event.commit, event.result), len(column))
-            if place < len(column):
-                column[place] = min(column[place], event, key=when)
-                continue
-        column.append(event)
+    for event in once(events):
+        columns[event.actor].append(event)
     return [(*ROLES[role], list(map(entry, found))) for role, found in columns.items() if found]
+
+
+def once(events: list[Event]) -> list[Event]:
+    """The events of a log, with a verdict that one build of a task repeats only once."""
+    found: list[Event] = []
+    seen: dict[tuple[str, int, str, str | None, str], int] = {}
+    builds: Counter[str] = Counter()
+    for event in events:
+        builds[event.task] += event.action == "build_started"
+        if event.action == "verdict":
+            key = (event.task, builds[event.task], event.actor, event.commit, event.result)
+            place = seen.setdefault(key, len(found))
+            if place < len(found):
+                found[place] = min(found[place], event, key=when)
+                continue
+        found.append(event)
+    return found
 
 
 def when(event: Event) -> tuple[bool, datetime | None]:
@@ -403,7 +411,10 @@ def when(event: Event) -> tuple[bool, datetime | None]:
 
 
 def entry(event: Event) -> Entry:
-    time = moment(event.time)
-    shown = f"{time:%Y-%m-%d %H:%M:%S}" if time else event.time
     noticed = (event.actor, event.action, event.result) == ("person", "merge", "merged")
-    return Entry(shown, LABELS[event.action], event.result, noticed)
+    return Entry(shown_time(event.time), LABELS[event.action], event.result, noticed)
+
+
+def shown_time(time: str) -> str:
+    found = moment(time)
+    return f"{found:%Y-%m-%d %H:%M:%S}" if found else time

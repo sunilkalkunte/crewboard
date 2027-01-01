@@ -67,6 +67,11 @@ def links(part: str) -> list[dict[str, str | None]]:
     return [attrs for tag, attrs, _ in Outline(part).found if tag == "a"]
 
 
+def to_tasks(part: str) -> list[dict[str, str | None]]:
+    """The links without "History": see test_audit.py."""
+    return [attrs for attrs in links(part) if not (attrs["href"] or "").startswith("/audit?")]
+
+
 def inbox(client: TestClient) -> str:
     response = client.get("/inbox")
     assert response.status_code == 200
@@ -161,7 +166,7 @@ def test_the_waiting_order(client: TestClient, tmp_path: Path) -> None:
     save(two, "005-e", updated=ago(minutes=-5), state="needs_human")
     save(two, "006-f", updated="2025-12-31T23:59:59Z", state="needs_human")
     for page in (board(client), inbox(client)):
-        assert [attrs["href"] for row in entries(page) for attrs in links(row)] == [
+        assert [attrs["href"] for row in entries(page) for attrs in to_tasks(row)] == [
             f"/repos/{task}" for task in (
                 "2/tasks/006-f",
                 *(f"{n}/tasks/{name}" for n in (3, 1, 2) for name in ("001-a", "002-b")),
@@ -184,8 +189,9 @@ def test_link_names_and_ids(client: TestClient, tmp_path: Path) -> None:
             page = client.get(path).text
             ids = re.findall(r'\sid="([^"]+)"', page)
             assert len(ids) == len(set(ids))
-            found = [attrs for row in entries(page) for attrs in links(row)]
-            assert all("001-a" in (attrs["aria-label"] or "") for attrs in found)
+            every = [attrs for row in entries(page) for attrs in links(row)]
+            assert all("001-a" in (attrs["aria-label"] or "") for attrs in every)
+            found = [attrs for row in entries(page) for attrs in to_tasks(row)]
             seen.append([attrs["id"] for attrs in found])
     assert seen == [["need-1-001-a", "need-2-001-a"], [], *[["need-1-001-a", "need-2-001-a"]] * 2]
 
@@ -221,13 +227,13 @@ def test_the_inbox_lists_only_tasks_that_need_a_human(client: TestClient, repo: 
 def test_an_entry(client: TestClient, repo: Path) -> None:
     save(repo, state="needs_human", reasons=["B", "A", "B"], updated=ago(minutes=72))
     [entry] = entries(inbox(client))
-    assert plain(entry) == "001-a 001-a · ledger-web · 1h 12m B A B Open task"
+    assert plain(entry) == "001-a 001-a · ledger-web · 1h 12m B A B History Open task"
     assert re.findall(r'<li class="text">(.*?)</li>', entry) == ["B", "A", "B"]
-    assert links(entry)[0]["href"] == TASK
+    assert to_tasks(entry)[0]["href"] == TASK
     save(repo, state="needs_human", reasons=[], updated="x", spec="# Add export")
     [entry] = entries(inbox(client))
     assert plain(entry) == (
-        "Add export 001-a · ledger-web · age unknown No reason recorded Open task"
+        "Add export 001-a · ledger-web · age unknown No reason recorded History Open task"
     )
 
 
@@ -245,7 +251,7 @@ def test_repo_text_is_escaped(client: TestClient, tmp_path: Path) -> None:
         assert "<img" not in page and "<script" not in page
         for attrs in links(page):
             address = f"{attrs['href']} {attrs.get('id')}"
-            assert re.fullmatch(r"[a-z0-9/ -]+", address.replace("None", ""))
+            assert re.fullmatch(r"[a-z0-9/ ?=-]+", address.replace("None", ""))
     assert "line\n  two</li>" in inbox(client)
 
 
@@ -375,7 +381,8 @@ def test_what_is_read(client: TestClient, repo: Path, monkeypatch: pytest.Monkey
     for path in ("/", "/inbox", "/inbox/count", "/audit", "/projects/add", "/projects/1/remove"):
         opened.clear()
         assert client.get(path).status_code == 200
-        assert opened == {".factory", ".factory/001-a", STATUS, SPEC}
+        also = {EVENTS} if path == "/audit" else set()
+        assert opened == {".factory", ".factory/001-a", STATUS, SPEC} | also
     monkeypatch.undo()
     assert client.get("/loop").json() not in threads
 

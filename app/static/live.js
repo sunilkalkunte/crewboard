@@ -233,7 +233,7 @@ area?.addEventListener("htmx:afterSwap", () => {
 
 document.addEventListener("submit", (event) => {
   if (event.target.matches(".person")) signedOut = Date.now();
-  else if (lost) event.preventDefault();
+  else if (lost && event.target.method !== "get") event.preventDefault();
 });
 
 document.addEventListener("visibilitychange", () => {

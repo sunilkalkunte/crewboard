@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from app.access import SIGN_IN, Access, Guard, same
+from app.audit import audit
 from app.detail import detail
 from app.live import Live
 from app.reader import check
@@ -35,6 +36,7 @@ SCREENS = {
 }
 BOARD = "/"
 INBOX = "/inbox"
+AUDIT = "/audit"
 PROJECTS = "/projects"
 
 
@@ -84,7 +86,7 @@ def create_app(
         return await page(request, "not_built.html", request.scope["path"])
 
     for path in SCREENS:
-        if path not in (BOARD, INBOX, PROJECTS):
+        if path not in (BOARD, INBOX, AUDIT, PROJECTS):
             app.get(path)(not_built)
 
     @app.get(BOARD)
@@ -100,6 +102,13 @@ def create_app(
         """What an open page needs to update its badge."""
         found = await run_in_threadpool(board, store.repos())
         return JSONResponse({"count": len(found.escalated), "label": found.inbox_label})
+
+    @app.get(AUDIT)
+    async def audit_page(request: Request) -> Response:
+        found = await run_in_threadpool(
+            audit, store.repos(), store.actions(), request.query_params
+        )
+        return await page(request, "audit.html", AUDIT, audit=found)
 
     @app.get("/live")
     async def live(request: Request) -> Response:

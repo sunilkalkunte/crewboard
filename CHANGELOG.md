@@ -12,3 +12,5 @@ There is no release yet.
 - A read-only spec view with the acceptance criteria, risk level and every other section of a spec.
 - A "Needs you now" list on the Board, an Inbox of the tasks that need a human, and their number in the
   header of every page.
+- An Audit page with the events of every repository and Crewboard's own actions, filtered by repository,
+  task, and person or agent, and "History" links that open it for one task.

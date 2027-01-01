@@ -38,6 +38,13 @@ class Repo(NamedTuple):
     path: str
 
 
+class Action(NamedTuple):
+    at: str
+    person: str
+    action: str
+    repo: Repo
+
+
 def data_folder() -> Path:
     given = os.environ.get("CREWBOARD_DATA_DIR")
     if not given:
@@ -106,6 +113,13 @@ class Store:
     def repos(self) -> list[Repo]:
         rows = self.db.execute("SELECT id, name, path FROM repos ORDER BY name, path")
         return [Repo(*row) for row in rows]
+
+    def actions(self) -> list[Action]:
+        """What was done in Crewboard, the earliest first."""
+        rows = self.db.execute(
+            "SELECT at, person, action, repo_id, repo_name, repo_path FROM actions ORDER BY id"
+        )
+        return [Action(at, person, action, Repo(*repo)) for at, person, action, *repo in rows]
 
     def add(self, typed: str, person: str) -> None:
         path = find_repo(typed)

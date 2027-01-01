@@ -15,9 +15,10 @@ One Python process on 127.0.0.1, serving one person's browser.
 | web | FastAPI routes, Jinja templates, plain CSS, HTMX fragments | F01, F02 |
 | access | Binds to 127.0.0.1, checks the `Host` header, Sign in screen, token, session, sign out, cross-site request protection, the person's name | F01 |
 | store | SQLite: registered repos and Crewboard's own actions | F03 |
-| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06, F08, F09, F10, F11 |
-| views | Turns records into the Board's columns, the list of waiting tasks with its counts and wording, and later audit and metrics data | F06, F12 onwards |
+| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06, F08, F09, F10, F11, F13 |
+| views | Turns records into the Board's columns, the list of waiting tasks with its counts and wording, and later metrics data | F06, F12 onwards |
 | detail | Turns one task's status, events, verdicts, checks and diff into the header, stages, activity, review verdicts, diff and check results of Task detail | F08, F09, F10 |
+| audit | Turns the event logs of all registered repos and Crewboard's own actions into the rows, filters and notes of Audit | F13 |
 | spec | Turns one task's `spec.md` and status into the spec view: title, risk, sections and their formatting | F11 |
 | live | Runs checks with the reader's `watch` and tells open pages over SSE that a check was completed, and whether the tasks may have changed | F07 |
 | control | Calls swfactory's control interface and shows accepted or refused. Not started until swfactory ships it | F17 |
@@ -49,7 +50,7 @@ A missing status or event file is normal. The installed swfactory version is sho
 
 ### Records and problems (F05)
 
-No page calls `records`. The spec view calls `task`; the Board and Task detail have their own calls (below), which give the same records. All of them read the files afresh on every call.
+No page calls `records`. The spec view calls `task`; the Board, Task detail and Audit have their own calls (below), which give the same records. All of them read the files afresh on every call.
 
 | Call | Gives |
 | --- | --- |
@@ -62,16 +63,17 @@ No page calls `records`. The spec view calls `task`; the Board and Task detail h
 - Only the newest 120,000 lines of the event log are parsed on each call. Older lines are counted as skipped, and nothing is known about them. This still takes time, so a page must not call the reader on the event loop. A log over 10 MiB is refused. The setup and version check (F04) still looks at every line.
 - `time` and `updated` are kept as text. All text in a record is still untrusted, including `pr`, `branch` and `commit`.
 
-### Board and Task detail calls (F06, F08, F09, F10)
+### Board, Task detail and Audit calls (F06, F08, F09, F10, F13)
 
 | Call | Gives |
 | --- | --- |
 | `board(path)` | Every task (a status record with its title, "missing" or a problem), or one problem for the whole repository |
 | `titled_task(path, task_id)` | The same for one task |
 | `task_events(path, task_id)` | The event log with the events of one task, "missing" or a problem. Its counts of skipped and unusable lines are of the whole log |
+| `all_events(path)` | The event log with the events of every task, "missing" or a problem |
 | `task_rounds(path, task_id)` | The verdicts and check results of one task's newest rounds, latest first, with the changed files of the newest diff, and the number of older round folders that were not opened, or one problem when the task folder cannot be opened or listed |
 
-- The first two open only `status.json` and `spec.md`, and `spec.md` only when the status record is valid. They never open `events.jsonl`; `task_events` opens nothing else, and only Task detail calls it. The pages call them off the event loop, on every request. Since F12 every signed-in page calls `board(path)` for every registered repo, because its header shows a count, so each page reads every task's `status.json` and `spec.md`.
+- The first two open only `status.json` and `spec.md`, and `spec.md` only when the status record is valid. They never open `events.jsonl`; `task_events` and `all_events` open nothing else. Task detail calls the first, and Audit the second, once for each registered repo. The pages call them off the event loop, on every request. Since F12 every signed-in page calls `board(path)` for every registered repo, because its header shows a count, so each page reads every task's `status.json` and `spec.md`.
 - `task_rounds` lists the task folder and opens the folders named `round-<n>`, with n a positive whole number without a leading zero: the 10 with the highest numbers. In each it opens only `security.json`, `code.json`, `ux.json` and `approver.json`, up to 1 MiB each, `checks.json`, up to 10 MiB, and at most one `diff.patch` (below). It opens nothing in `worktree`. Only Task detail calls it, off the event loop, on every request.
 - A round folder with neither a verdict file nor `checks.json` is ignored. One that is a link, not a folder or cannot be opened gives its problem for each of its files.
 - `diff.patch` is opened in one round only: the highest of those read that has something of that name, up to 10 MiB. A round folder that is refused counts as having one. When it is refused, the problem is given and no older diff is opened.
@@ -99,7 +101,7 @@ A waiting task has the state `awaiting_approval`, `would_merge` or `needs_human`
 | `would_merge` | "Ready to merge" | "Open task", to Task detail |
 | `needs_human` | "Needs human: check the task" | "Open task", to Task detail |
 
-- **Inbox** (`/inbox`) is a read-only list of the `needs_human` tasks, in the waiting order, with title, task id, repo, age, a link to Task detail and every string in `reasons`, or "No reason recorded". Reasons are escaped and never stored or logged. It has no question panel or answer (G5, F20).
+- **Inbox** (`/inbox`) is a read-only list of the `needs_human` tasks, in the waiting order, with title, task id, repo, age, a link to Task detail, a "History" link to Audit filtered to the task (F13) and every string in `reasons`, or "No reason recorded". Reasons are escaped and never stored or logged. It has no question panel or answer (G5, F20).
 - **"Also waiting"** below the list counts the `awaiting_approval` tasks as specs and the `would_merge` tasks as merges. Each count links to the Board.
 - **Inbox states**: with no `needs_human` task it says "Nothing is escalated.", or "Nothing is escalated in the tasks Crewboard could read." when something could not be read. In that case it also says that some tasks are not counted, with a link to the Board. With no repos it shows the first-run panel only.
 - **Badge**: the Inbox link in the header of every signed-in page shows the number of `needs_human` tasks, and its accessible name says what the number means. There is no badge at zero. Tasks that cannot be read are not counted.
@@ -109,7 +111,7 @@ The design's agent strip, "Ready to merge" and "Stopped" panels are not built.
 
 ### Task detail (F08, F09, F10)
 
-`app/detail.py` builds the page from `titled_task`, `task_events` and `task_rounds`. The page shows a breadcrumb, a header, the stages, an "Activity" panel, which takes the place of the design's "Live activity" (G6), and the "Review verdicts", "Diff" and "Checks" panels. It has no actions, and no History link until F13.
+`app/detail.py` builds the page from `titled_task`, `task_events` and `task_rounds`. The page shows a breadcrumb, a header, the stages, an "Activity" panel, which takes the place of the design's "Live activity" (G6), and the "Review verdicts", "Diff" and "Checks" panels. It has no actions. "History" in the breadcrumb opens Audit filtered to the task (F13).
 
 - **State and events**: the current stage comes from the state in `status.json`. Events supply only what happened in each stage and when. The round in the header comes from `status.json` and the Review stages from events, so the two may differ while checks run. Neither is corrected from the other.
 - **Time in stage** counts from the event that began the current stage, not from `updated`. It is unknown when that event is missing or its time is unusable, and it is left out when no stage is current or the task is merged.
@@ -132,7 +134,7 @@ The design's agent strip, "Ready to merge" and "Stopped" panels are not built.
 
 ### Spec view (F11)
 
-`/repos/<repo id>/tasks/<task id>/spec` shows a task's whole spec, read only. A "Spec" link on Task detail opens it, for a task in every state. It follows the design's Spec approval screen, without its actions (F18, F19, F22), the History link (F13), the files table and the required verdicts (G9). `app/spec.py` builds it. An unknown repo, or a task without a valid `status.json`, gives 404.
+`/repos/<repo id>/tasks/<task id>/spec` shows a task's whole spec, read only. A "Spec" link on Task detail opens it, for a task in every state. It follows the design's Spec approval screen, without its actions (F18, F19, F22), the files table and the required verdicts (G9). "History" in the breadcrumb opens Audit filtered to the task (F13), also when the spec cannot be shown. `app/spec.py` builds it. An unknown repo, or a task without a valid `status.json`, gives 404.
 
 | Call | Gives |
 | --- | --- |
@@ -150,6 +152,23 @@ The design's agent strip, "Ready to merge" and "Stopped" panels are not built.
 - **A spec that cannot be used** is missing, a link, not a regular file, over the limit, unreadable, empty or not valid UTF-8. The page then shows the breadcrumb, the task id as heading, the status, the path and a fixed reason, with no sections and no risk.
 - **Live updates**: the page is replaced in place like Task detail (see [In the browser](#in-the-browser)).
 
+### Audit (F13)
+
+`/audit` shows one history of the events of every registered repo and Crewboard's own actions. `app/audit.py` builds it from `all_events` and the `actions` table, off the event loop, on every request. It follows the design's Audit screen, without "Export CSV" (F14), and with an "Apply" button, the date in each row and the time at which the page was read.
+
+- **Records**: one for each event, and one for each recorded add or remove of a repo ("Added repository", "Removed repository"). An event has Task detail's label, except that `spec_written` by `session` reads "Spec file changed (by session)" (G23). A hand merge says that its time is when swfactory noticed it. The page says that the model is the one the config asked for.
+- **Who**: `person` is shown as "person", type "terminal", because the log holds no name (G7). Reviewers and the spec writer are agents; `session`, `checks`, `gate` and `publish` are the system. Crewboard's own actions show the recorded name.
+- **Order**: newest first, by the moment and not by the text. Records whose time is unusable by Task detail's rule come last, with the recorded text. Equal times go by repo name, repo path and repo id, then events before Crewboard's actions, and within each of these the one written later first.
+- **Duplicates**: a verdict that one build of a task repeats is shown and counted once, with the earliest time (P1). Task detail uses the same function, `once` in `app/detail.py`. No other events are merged.
+- **Limit**: the newest 500 records that match are shown, without paging. The filters and the count "n of m events" cover every record that was read.
+- **Filters**: Repository, Task, and Person or agent are an ordinary form, and the choices are in the address: `repo=<repo id>`, `task=<repo id>-<task id>`, and `who=actor:<actor>` or `who=name:<recorded name>`, so that a person named like an actor is not mixed up with it. They combine. A valid task id of a registered repo is accepted also without events. Any other unknown value is not applied, and the page says so without repeating it. The task id in a row sets the Task filter and keeps the others.
+- **Repo labels**: the name, with the path when two repos on the page share a name. A removed repo is marked "removed", with the date and time when another one had the same path.
+- **Removed repos** keep their add and remove rows. Their events are not read. A repo that is added again is a separate one, and the events at that path belong to the new one only.
+- **States**: with no registered repo and no action, the first-run panel. A repo whose folder or event log cannot be read is under "Could not be read" with the path and a fixed reason; a missing log is not a problem. Unusable and skipped lines are counted for each repo. These notes do not depend on the filters. With no matching row it says "No events match these filters.", with "in what Crewboard could read" added when there is such a note.
+- **Safety**: all text is escaped, and only a valid task id becomes part of a link. Nothing read from a repo is stored or logged. A chosen name is in the address, so it stays in the browser's history.
+- **"History" links** open the page with the Task filter set: in the breadcrumb of Task detail and of the spec view, and on each Inbox entry.
+- The page is not updated in place; a reload shows new events.
+
 ## Data model
 
 Files in the repos are the source of truth for tasks. Crewboard does not copy them into its database; it reads them when asked.
@@ -159,13 +178,13 @@ Files in the repos are the source of truth for tasks. Crewboard does not copy th
 | Table | Columns | Added by |
 | --- | --- | --- |
 | `repos` | id, name, path (resolved, unique), added_at, added_by | F03 |
-| `actions` | id, at, person, repo_id, repo_name, repo_path, task_id, action, result, reason | F03 (register, remove); extended by F18 onwards |
+| `actions` | id, at, person, action, repo_id, repo_name, repo_path, result | F03 (register, remove). `task_id` and `reason` come with the actions that need them, F18 onwards |
 
 The schema version is kept in `PRAGMA user_version`.
 
 The database is `~/.crewboard/crewboard.db`, readable only by the user who runs Crewboard. The environment variable `CREWBOARD_DATA_DIR` moves the folder; tests use it to stay away from real data. The database lives outside every registered repo, so a repo that contains its folder is refused.
 
-Each action record keeps the repo's name and path, so history can still name a removed repo. Repo ids are never reused. Only successful adds and removes are recorded, not refused attempts.
+Each action record keeps the repo's name and path, so Audit can still name a removed repo. Repo ids are never reused. Only successful adds and removes are recorded, not refused attempts.
 
 ### Registering and removing repos
 
@@ -176,7 +195,7 @@ The design does not draw these, so they are decided here.
 - Each repo has a "Remove" control that opens a separate confirmation page. It names the repo and path, says that no files are deleted, and offers Cancel and Remove.
 - These are plain forms, with no new JavaScript.
 
-While no repo is registered, Board (`/`), Inbox and Projects show the design's first-run panel. Its heading, first paragraph and step 1 are as drawn. Steps 2 and 3 read "Check its test command in factory.config.json" and "Set the protected paths in factory.config.json", because Crewboard cannot do either. "Choose a repository" leads to the add field on Projects.
+While no repo is registered, Board (`/`), Inbox and Projects show the design's first-run panel, and so does Audit while there is also no recorded action. Its heading, first paragraph and step 1 are as drawn. Steps 2 and 3 read "Check its test command in factory.config.json" and "Set the protected paths in factory.config.json", because Crewboard cannot do either. "Choose a repository" leads to the add field on Projects.
 
 In F03, Projects shows only the list of repos (folder name and path), add and remove. Settings stay with F27, and the installed version and "Setup needed" state with F04, so a repo without swfactory can be added.
 
@@ -232,11 +251,11 @@ Consequences to keep visible in the UI:
 | --- | --- | --- | --- |
 | Sign in | Crewboard's token and session | Sign in, sign out | Nothing |
 | Board | status.json of every task; title from spec.md; repo name from the registry. Headline and "Needs you now": the waiting tasks (F12) | Open a task, review a spec | Hand merges in Done before swfactory records them, agent strip, "Medium" risk (G1, G6, G15) |
-| Task detail | status.json, title from spec.md, that task's events (F08); verdicts and checks of the newest rounds (F09); the newest `diff.patch` (F10) | Start, stop (Release 3) | Live agent activity (G6), whether a build still runs (G14) |
-| Spec approval | spec.md, status.json. The view is built (F11) | Approve, send back (Release 2) | Files likely to change, required verdicts (G9) |
-| Inbox | List and badge: `needs_human`, with the recorded reasons. "Also waiting": `awaiting_approval` and `would_merge`. The list is built (F12) | Open a task. Answer (Release 2) | Questions (G5) |
+| Task detail | status.json, title from spec.md, that task's events (F08); verdicts and checks of the newest rounds (F09); the newest `diff.patch` (F10) | Open Audit for the task (F13). Start, stop (Release 3) | Live agent activity (G6), whether a build still runs (G14) |
+| Spec approval | spec.md, status.json. The view is built (F11) | Open Audit for the task (F13). Approve, send back (Release 2) | Files likely to change, required verdicts (G9) |
+| Inbox | List and badge: `needs_human`, with the recorded reasons. "Also waiting": `awaiting_approval` and `would_merge`. The list is built (F12) | Open a task, or Audit for it (F13). Answer (Release 2) | Questions (G5) |
 | Merge review | spec.md, status.json, approver.json and other verdicts, factory.config.json | Merge, send back (Release 3) | Gate conditions, merge (G10) |
-| Audit | events.jsonl of every repo, plus Crewboard's `actions` | Filter, export | Names of people, hand merges before swfactory records them (G1, G7) |
+| Audit | events.jsonl of every repo, plus Crewboard's `actions`. The list is built (F13) | Filter. Export (F14) | Names of people behind terminal actions, hand merges before swfactory records them (G1, G7) |
 | Metrics | Events and status of one repo | Filter, list the tasks counted | The time of a hand merge, other metrics fields (G1, G11) |
 | Projects | Registry, factory.config.json | Add, remove, check again | Installed version, changing settings (G8, G12) |
 | New task | Registry | Start a task (Release 3) | Control interface |
@@ -299,9 +318,9 @@ An event is due at most 3 seconds after the previous one. The stream ends when i
 - **Task detail**: replaced in the same way as one area, `#task`, which is everything below the app header. A check output that was opened stays open. The chosen file of the diff stays chosen, with its sideways scroll position, and the first file is shown if it is gone. HTMX fetches the page's own address. If the fetch falls between swfactory's write of `status.json` and its append to the event log, the event appears at the next refresh, within 65 seconds. If the task can no longer be read (404), the last content stays with a note that says so, until a later fetch succeeds.
 - **Spec view**: replaced in the same way as one area, `#spec`, which is everything below the app header, also when the spec becomes unreadable or readable again. A task that can no longer be read (404) is handled as on Task detail.
 - **File choice**: a file button, or a finding's link, shows one file of the diff and hides the others, which are all in the page. A link also brings the panel into view and focuses the file's button. The choice is kept in the page only, not in the address or browser storage.
-- **Other pages** (Projects, the add and remove forms, Audit and Metrics) are never replaced, so typed text is safe. Only their badge changes, and that does not repeat the setup check on Projects. The design's note to swap one card or panel at a time is met by these four areas, because none holds a field to type in.
+- **Other pages** (Projects, the add and remove forms, Audit and Metrics) are never replaced, so typed text and filter choices that are not applied are safe. Only their badge changes, and that does not repeat the setup check on Projects. The design's note to swap one card or panel at a time is met by these four areas, because none holds a field to type in.
 - **HTMX** is loaded on the Board, the Inbox, Task detail and the spec view only, with eval, script tags, its injected styles and its history turned off. It keeps only the path of the page, `/`, `/inbox`, `/repos/<repo id>/tasks/<task id>` or `/repos/<repo id>/tasks/<task id>/spec`, in the tab's session storage.
 - **Lost connection or ended session**: `EventSource` cannot tell these apart. Before each connection the script asks for `/sign-in` without following a redirect. A redirect means that the session is valid, the form means that it has ended, and no answer means that Crewboard cannot be reached. The connection also counts as lost when a stream cannot be opened twice in a row or is silent for 10 seconds.
 - **Ended session**: the tab goes to `/sign-in?ended`, which shows "Session ended" even when another tab's sign out has removed the cookie.
-- **While lost**: the banner is shown, the script tries every 5 seconds, and adding and removing a repo are off.
+- **While lost**: the banner is shown, the script tries every 5 seconds, and adding and removing a repo are off. "Apply" on Audit still works, because it changes nothing.
 - **Hidden tabs** close their stream and connect again when they become visible. A browser allows about six connections to one host, and each visible window holds one.

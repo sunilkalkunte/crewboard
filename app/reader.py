@@ -392,11 +392,16 @@ def titled_task(path: str, task_id: str) -> Task | Problem | None:
     )
 
 
+def all_events(path: str) -> EventLog | Missing | Problem:
+    """The event log of the repository at a registered path."""
+    return inside(path, events, "missing")
+
+
 def task_events(path: str, task_id: str) -> EventLog | Missing | Problem:
     """The event log with the events of one task. The counts are of the whole log."""
     if not TASK.fullmatch(task_id):
         return Problem(None, "invalid_id")
-    found: EventLog | Missing | Problem = inside(path, events, "missing")
+    found = all_events(path)
     if not isinstance(found, EventLog):
         return found
     return found._replace(events=[event for event in found.events if event.task == task_id])

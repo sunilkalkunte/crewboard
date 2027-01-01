@@ -183,7 +183,7 @@ def test_the_header_and_links(client: TestClient, repo: Path) -> None:
     found = page(client)
     assert '<a id="to-board" href="/">Board</a>' in found
     assert f'<a id="to-task" href="{TASK}">001-a</a>' in found
-    assert "Board / 001-a · ledger-web Add export In review" in plain(found)
+    assert "Board / 001-a · ledger-web · History Add export In review" in plain(found)
     assert '<a class="btn" id="back-to-board" href="/">Back to board</a>' in found.split("<aside")[1]
 
 
@@ -485,7 +485,7 @@ def test_text_is_escaped(client: TestClient, repo: Path, data_folder: Path, capl
     assert not any("img" in (attributes.get("id") or "") for _, attributes, _ in Outline(found).found)
     # Only links to Crewboard's own pages.
     links = re.findall(r'href="([^"]*)"', found.split("</header>")[1])
-    assert links == ["/", TASK, "/"]
+    assert links == ["/", TASK, "/audit?task=1-001-a", "/"]
     assert response.headers["content-security-policy"] == client.get("/").headers["content-security-policy"]
     assert "s3cret" not in caplog.text
     files = [file for file in data_folder.rglob("*") if file.is_file()]
@@ -567,7 +567,7 @@ def test_a_spec_that_cannot_be_used(
     if kind == "closed":
         file.chmod(0)
     found = page(client)
-    assert title(found) == "001-a" and "Board / 001-a · ledger-web 001-a In review" in plain(found)
+    assert title(found) == "001-a" and "Board / 001-a · ledger-web · History 001-a In review" in plain(found)
     assert f"{SPEC} {reason}" in plain(found) and "Back to board" in found
     assert "s3cret" not in found and "<h2" not in found and "risk." not in found
     assert NO_RISK not in found and "high risk" not in found and "bars" not in found

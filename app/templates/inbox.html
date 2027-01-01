@@ -32,6 +32,7 @@
         <p class="quiet">No reason recorded</p>
         {% endif %}
       </div>
+      <a class="btn" id="history-{{ need.card.repo.id }}-{{ need.card.id }}" href="/audit?task={{ need.card.repo.id }}-{{ need.card.id }}" aria-label="History: {{ need.card.id }}, {{ need.card.repo.name }}">History</a>
       {{ need_link(need) }}
     </li>
     {% endfor %}

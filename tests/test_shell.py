@@ -102,10 +102,11 @@ def test_the_screens() -> None:
 def test_titles_and_screens_that_are_not_built(client: TestClient, path: str, name: str) -> None:
     page = client.get(path).text
     assert f"<title>Crewboard: {name}</title>" in page
-    assert re.findall(r"<h1.*?</h1>", page, re.DOTALL) == [f"<h1>{name}</h1>"]
+    heading = "Audit history" if path == "/audit" else name
+    assert re.findall(r"<h1.*?</h1>", page, re.DOTALL) == [f"<h1>{heading}</h1>"]
     # Board shows the first-run panel instead while no repo is registered: see test_repos.py.
     not_built = "<p>This screen is not built yet.</p>" in page.split("</header>")[1]
-    assert not_built == (path in ("/audit", "/metrics"))
+    assert not_built == (path == "/metrics")
 
 
 def test_the_name_is_escaped_on_every_screen() -> None:
