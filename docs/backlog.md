@@ -129,12 +129,12 @@ Carried over from F05: the Board calls the reader off the event loop and never r
 Screen: all; States "Lost connection".
 Risk: **high**, set in its spec, because it changes the Content-Security-Policy in `app/access.py`, adds a long-lived signed-in route and a new way to reach "Session ended", and adds file watching to the reader, the main trust boundary · Control: no · Blocked by: nothing · Gate: **likely, reviewer's judgement** (authentication). It uses `EventSource` and the HTMX already pinned, so there is no new dependency.
 
-The Board and, since F08, Task detail update in place. Projects keeps "Check again".
+The Board, Task detail (since F08) and the spec view (since F11) update in place. Projects keeps "Check again".
 
 - AC-1: With the Board open in a visible tab, a change to a repo, task folder, `status.json` or `spec.md` that it is built from appears within 5 seconds without a reload.
 - AC-2: The header of every signed-in page shows "Live" and the time since the last completed check, not since the last file change.
 - AC-3: When Crewboard cannot be reached, the banner says "Connection to Crewboard lost.", with the time of the last data and "Retry now". Adding and removing a repo are off until the connection returns.
-- AC-4: An update replaces the Board below its heading as one area and keeps focus and scroll positions. Task detail does the same (F08). Other pages are never replaced, so typed text is kept.
+- AC-4: An update replaces the Board below its heading as one area and keeps focus and scroll positions. Task detail (F08) and the spec view (F11) do the same. Other pages are never replaced, so typed text is kept.
 - AC-5: The stream requires a signed-in session and ends with it. A tab whose session has ended goes to Sign in, which shows "Session ended".
 
 ### F08 Task detail: stage timeline and agent activity
@@ -174,13 +174,14 @@ Risk: **high**, set in its spec, because it extends `app/reader.py`, the main tr
 
 ### F11 Spec view: acceptance criteria and risk level
 Screen: Spec approval (view only).
-Risk: **low** · Control: no · Blocked by: G9 · Gate: no.
+Risk: **high**, set in its spec, because it extends `app/reader.py`, the main trust boundary, adds its own formatter that turns untrusted text into page markup, adds a signed-in route, is the screen specs will be approved from, and has a layout and in-place updates that only a person can confirm · Control: no · Blocked by: nothing for what was built. The files table and required verdicts wait for G9 · Gate: no.
 
-- AC-1: Shows title, requirement as "Your goal", numbered acceptance criteria and risk.
-- AC-2: Shows the spec's Risk and Size sections and any open questions.
-- AC-3: Markdown from the spec is never turned into raw HTML.
-- AC-4: A section that is missing is shown as missing.
-- AC-5: The files table is left out until G9 is closed.
+- AC-1: A "Spec" link on Task detail opens a read-only page with the spec's title and the Board's status chip. It shows the requirement as "Your goal", the acceptance criteria with the spec's own numbering, and every other section. No text after the front matter is dropped.
+- AC-2: The side column shows the risk level from the spec's front matter, says when `status.json` records another, and shows the Risk, Size and Open questions sections.
+- AC-3: Paragraphs, subheadings, lists and inline code are formatted. Everything else appears as written. Text from the spec is escaped and never turned into raw HTML, a link or an image.
+- AC-4: A section that is missing or empty is shown as such. A spec that is missing or refused gives its path and reason.
+- AC-5: The page updates in place, and keeps its last content with a note when the task can no longer be read.
+- AC-6: The files table and required verdicts are left out until G9 is closed.
 
 ### F12 "Needs you" list
 Screen: Board, Inbox.

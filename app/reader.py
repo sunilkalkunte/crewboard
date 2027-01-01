@@ -68,6 +68,7 @@ Reason = Literal[
     "empty",
     "invalid",  # not a JSON object
     "not_diff",
+    "not_text",
     "unsupported_version",
     "unexpected",  # content: the problem names the field
 ]
@@ -216,6 +217,12 @@ class Task(NamedTuple):
 
     status: Status | Missing | Problem
     title: str | None = None  # None: spec.md gives none
+
+
+class Spec(NamedTuple):
+    """A spec.md. The text is untrusted: escape it."""
+
+    text: str
 
 
 class Setup(NamedTuple):
@@ -402,6 +409,13 @@ def task_rounds(path: str, task_id: str) -> Rounds | Problem:
     return inside(path, lambda folder: rounds(folder, task_id), Rounds([]))
 
 
+def task_spec(path: str, task_id: str) -> Spec | Missing | Problem:
+    """The whole spec of one task."""
+    if not TASK.fullmatch(task_id):
+        return Problem(None, "invalid_id")
+    return inside(path, lambda folder: spec(folder, task_id), "missing")
+
+
 def with_title(factory: int, name: str, found: Status | Missing | Problem) -> Task | None:
     """None: the folder holds neither a status.json nor a spec.md."""
     if isinstance(found, Problem):
@@ -537,6 +551,24 @@ def status(factory: int, name: str) -> Status | Missing | Problem:
         for key, one in found["verdicts"].items()
     }
     return Status(**found)
+
+
+def spec(factory: int, name: str) -> Spec | Missing | Problem:
+    path = f".factory/{name}"
+    try:
+        with below(factory, name) as folder:
+            path += "/spec.md"
+            with explained(folder, "spec.md", stat.S_IFREG):
+                data = read(folder, "spec.md", SMALL)
+        if not data:
+            raise Broken("empty")
+        return Spec(data.decode())
+    except FileNotFoundError:
+        return "missing"
+    except UnicodeDecodeError:
+        return Problem(path, "not_text")
+    except Broken as error:
+        return Problem(path, error.reason)
 
 
 def events(factory: int) -> EventLog | Missing | Problem:

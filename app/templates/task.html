@@ -25,6 +25,7 @@
   <h1 class="task-title">{{ task.title }}</h1>
   <span class="chip {{ task.kind }}">{{ task.label }}</span>
   <span class="quiet">{{ task.status.risk ~ " risk" if task.status.risk else "risk not recorded" }} · {{ task.round }}{% if task.since %} · {{ task.since }}{% endif %}</span>
+  <a class="btn" id="to-spec" href="/repos/{{ task.repo.id }}/tasks/{{ task.id }}/spec">Spec</a>
 </div>
 {% if task.problem %}
 <p class="state"><strong>Stages and activity cannot be shown.</strong><span class="mono">{{ task.problem.path }}</span><span>{{ task.problem.reason }}</span></p>

@@ -19,6 +19,7 @@ from app.access import SIGN_IN, Access, Guard, same
 from app.detail import detail
 from app.live import Live
 from app.reader import check
+from app.spec import view
 from app.store import Refused, Repo, Store
 from app.views import board
 
@@ -96,6 +97,14 @@ def create_app(
             raise HTTPException(404)
         # In another thread too, because a task can have very many events.
         return await run_in_threadpool(page, request, "task.html", BOARD, task=found)
+
+    @app.get("/repos/{repo_id}/tasks/{task_id}/spec")
+    async def spec_page(request: Request, repo_id: str, task_id: str) -> Response:
+        found = await run_in_threadpool(view, find(repo_id), task_id)
+        if not found:
+            raise HTTPException(404)
+        # In another thread too, because a spec can be long.
+        return await run_in_threadpool(page, request, "spec.html", BOARD, spec=found)
 
     @app.get(PROJECTS)
     async def projects(request: Request) -> Response:

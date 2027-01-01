@@ -404,7 +404,7 @@ def test_signed_in_pages_are_live(client: TestClient, path: str) -> None:
 def test_htmx_runs_without_eval_styles_scripts_or_history(client: TestClient, repo: Path) -> None:
     add(client, repo)
     save(repo)
-    for path in ("/", "/repos/1/tasks/001-a"):
+    for path in ("/", "/repos/1/tasks/001-a", "/repos/1/tasks/001-a/spec"):
         page = client.get(path).text
         assert '<script src="/static/htmx-2.0.11.min.js" defer></script>' in page
         config = re.search(r"<meta name=\"htmx-config\" content='([^']+)'>", page)
