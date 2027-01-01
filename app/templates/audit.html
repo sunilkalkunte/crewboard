@@ -1,0 +1,74 @@
+{% extends "shell.html" %}
+{% macro options(choices, value) %}
+{% for key, label in choices.items() %}
+<option value="{{ key }}"{% if key == value %} selected{% endif %}>{{ label }}</option>
+{% endfor %}
+{% endmacro %}
+{% block main %}
+<h1>Audit history</h1>
+{% if not audit.repos %}
+{% include "first_run.html" %}
+{% else %}
+<form class="filters" method="get" action="/audit">
+  <div class="field">
+    <label for="filter-repo">Repository</label>
+    <select id="filter-repo" name="repo" autocomplete="off"><option value="">All repositories</option>{{ options(audit.repos, audit.chosen.repo) }}</select>
+  </div>
+  <div class="field">
+    <label for="filter-task">Task</label>
+    <select id="filter-task" name="task" autocomplete="off"><option value="">All tasks</option>{{ options(audit.tasks, audit.chosen.task) }}</select>
+  </div>
+  <div class="field">
+    <label for="filter-who">Person or agent</label>
+    <select id="filter-who" name="who" autocomplete="off"><option value="">Everyone</option>{% for group, choices in audit.people.items() %}<optgroup label="{{ group }}">{{ options(choices, audit.chosen.who) }}</optgroup>{% endfor %}</select>
+  </div>
+  <button class="btn primary">Apply</button>
+  <a class="btn" href="/audit">Clear filters</a>
+</form>
+{% if audit.unknown %}
+<p class="state needed">A filter in the address was not recognised and is not applied.</p>
+{% endif %}
+<p role="status" class="quiet">{{ audit.matching }} of {{ audit.total }} event{{ "" if audit.total == 1 else "s" }} · read {{ audit.read }} · newest first{% if audit.matching > audit.rows | length %}. Only the newest {{ audit.rows | length }} matching events are shown.{% endif %}</p>
+{% if audit.unread %}
+<section class="card unread" aria-labelledby="unread">
+  <h2 class="ph" id="unread">Could not be read</h2>
+  <ul class="plain">
+    {% for label, entry in audit.unread %}
+    <li><strong>{{ label }}</strong><span class="mono">{{ entry.path }}</span><span>{{ entry.reason }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% for label, log in audit.partial %}
+{% if log.skipped %}
+<p class="wrap"><strong>{{ label }}</strong>: older lines of the event log that were not read: {{ log.skipped }}. Only the newest lines are read.</p>
+{% endif %}
+{% set counts = [(log.broken, "broken"), (log.unsupported, "of an unsupported version"), (log.unexpected, "unexpected"), (log.half_written | int, "half-written at the end")] | selectattr(0) | list %}
+{% if counts %}
+<p class="wrap"><strong>{{ label }}</strong>: lines of the event log that could not be used: {% for number, what in counts %}{{ number }} {{ what }}{{ ", " if not loop.last }}{% endfor %}.</p>
+{% endif %}
+{% endfor %}
+<section class="card history" role="region" aria-label="Events" tabindex="0">
+  <table>
+    <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Task</th><th scope="col">Who</th><th scope="col">Model</th><th scope="col">Commit</th><th scope="col">Result</th></tr></thead>
+    <tbody>
+      {% for row in audit.rows %}
+      <tr>
+        <td class="mono">{{ row.time }}</td>
+        <td>{{ row.event }}{% if row.noticed %} <span class="quiet">This is when swfactory noticed the merge.</span>{% endif %}</td>
+        <td>{% if row.link %}<a class="btn mono" href="{{ row.link }}">{{ row.task }}</a>{% else %}<span class="mono">{{ row.task or "—" }}</span>{% endif %} <span class="mono quiet">{{ row.repo }}</span></td>
+        <td><strong>{{ row.who }}</strong> <span class="quiet">{{ row.type }}</span></td>
+        <td>{{ row.model or "—" }}</td>
+        <td class="mono">{{ row.commit or "—" }}</td>
+        <td>{% if row.result %}<span class="chip {{ row.kind }}">{{ row.result }}</span>{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if not audit.rows %}
+  <p>No events match these filters{% if audit.unread or audit.partial %} in what Crewboard could read{% endif %}.</p>
+  {% endif %}
+</section>
+<p class="quiet">Model is the model the config asked for, not one confirmed to have run.</p>
+{% endif %}
+{% endblock %}

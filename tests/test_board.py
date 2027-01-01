@@ -415,7 +415,7 @@ def test_a_card_opens_its_task(client: TestClient, tmp_path: Path) -> None:
     for link, name in zip(links, ("one", "two"), strict=True):
         page = client.get(link).text
         assert "<title>Crewboard: 001-a</title>" in page
-        assert f"001-a · {name} · branch factory/001-a Title {name} In review" in text(page)
+        assert f"001-a · {name} · branch factory/001-a · History Title {name} In review" in text(page)
         assert "not built" not in page
         assert re.findall(r"<h1[^>]*>(.*?)</h1>", page) == [f"Title {name}"]
         found = Outline(page).found

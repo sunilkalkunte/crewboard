@@ -20,7 +20,7 @@
 {% block main %}
 <div id="task">
 <p class="state" id="stale" hidden>This task can no longer be read. What is shown may be out of date.</p>
-<p class="crumbs"><a id="to-board" href="/">Board</a> / <span class="mono">{{ task.id }} · {{ task.repo.name }}{% if task.status.branch %} · branch {{ task.status.branch }}{% endif %}</span></p>
+<p class="crumbs"><a id="to-board" href="/">Board</a> / <span class="mono">{{ task.id }} · {{ task.repo.name }}{% if task.status.branch %} · branch {{ task.status.branch }}{% endif %}</span> · <a id="to-history" href="/audit?task={{ task.repo.id }}-{{ task.id }}">History</a></p>
 <div class="task-head">
   <h1 class="task-title">{{ task.title }}</h1>
   <span class="chip {{ task.kind }}">{{ task.label }}</span>

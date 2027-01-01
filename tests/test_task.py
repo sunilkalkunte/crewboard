@@ -161,7 +161,7 @@ def test_the_header(client: TestClient, repo: Path) -> None:
     found = page(client)
     assert '<a id="to-board" href="/">Board</a>' in found
     shown = text(f"</header>{found}")
-    assert "Board / 001-a · ledger-web · branch factory/001-a Add export In review" in shown
+    assert "Board / 001-a · ledger-web · branch factory/001-a · History Add export In review" in shown
     assert "In review low risk · round 2 of 3 · 6m in this stage" in shown
     assert '<h1 class="task-title">Add export</h1>' in found
 
@@ -607,7 +607,7 @@ def test_event_text_is_escaped(client: TestClient, repo: Path) -> None:
     assert "<img" not in found and found.count("&lt;img src=x") == 5
     assert not re.search(r"<style|\sstyle=|<script(?! src=)|https?://", found)
     panel = found.split("</header>")[1]
-    assert not re.search(r"<(button|form|input)\b|History", panel)
+    assert not re.search(r"<(button|form|input)\b", panel)
 
 
 def test_long_text_wraps() -> None:

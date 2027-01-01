@@ -149,7 +149,7 @@ Risk: **high**, set in its spec, because it changes `app/reader.py`, the main tr
 - AC-6: The page updates in place, and keeps its last content with a note when the task can no longer be read.
 - AC-7: The Done column's note and the documents say how hand merges are recorded.
 
-"History", which opens Audit filtered to the task, waits for F13.
+"History" in the breadcrumb opens Audit filtered to the task (since F13).
 
 ### F09 Review verdicts, findings by file and line, check results
 Screen: Task detail.
@@ -198,14 +198,16 @@ Risk: **high**, set in its spec, because it changes the header and the browser s
 
 ### F13 Audit timeline with filters and links from a task
 Screen: Audit.
-Risk: **high** · Control: no · Blocked by: G1, G7 · Gate: **likely, reviewer's judgement** (people's names).
+Risk: **high**, set in its spec, because it shows and filters people's names and puts a chosen name in the page address, shows more untrusted repo text and takes filter values from the address, touches `app/reader.py`, the main trust boundary, reads Crewboard's own database in a new way, and has a layout and focus that only a person can confirm · Control: no · Blocked by: nothing for what was built. Names for terminal actions wait for G7, and the times of hand merges for G11 · Gate: **likely, reviewer's judgement** (people's names).
 
-- AC-1: Events from all repos and Crewboard's own actions are shown newest first with time, event, task, who, model, commit and result.
-- AC-2: Filters by repository, task, and person or agent combine; "Clear filters" resets them.
-- AC-3: The count "n of m events" is shown, and an empty result says so.
-- AC-4: A terminal action shows "person", never a guessed name.
-- AC-5: "History" on a task opens this list filtered to it.
+- AC-1: Events from all registered repos and Crewboard's own adds and removes are shown newest first with time, event, task, who, model, commit and result. The newest 500 that match are shown, without paging.
+- AC-2: Filters by repository, task, and person or agent combine over all records. "Apply" puts them in the page address; "Clear filters" resets them. A value that is not recognised is not applied, and the page says so.
+- AC-3: The count "n of m events" and the time the page was read are shown, and an empty result says so. Verdicts that are logged twice are shown and counted once (P1).
+- AC-4: A terminal action shows "person", never a guessed name, and is never mixed with a recorded name.
+- AC-5: "History" on Task detail, the spec view and each Inbox entry opens this list filtered to that task.
 - AC-6: A `spec_written` event by `session` reads "Spec file changed (by session)", with no claim about whether the content changed (G23).
+- AC-7: A removed repo keeps its add and remove rows, marked "removed". Its events are not read.
+- AC-8: A repo or event log that cannot be read, and lines that are not used, are reported whatever the filters are.
 
 ### F14 CSV export
 Screen: Audit.
@@ -448,14 +450,14 @@ Every screen, state and action in `design/project`, except the "Prototype only" 
 | Free-text reply, "Send", keys 1 to 3 | F20, F28 |
 | "Skip for now" | F20 |
 | Escalation choices: new task, take over, abandon | **None** (G22); F20 covers answering only |
-| "History of this task" | F13 |
+| "History of this task" | F13, as "History" on each Inbox entry. There is no question panel yet (F20) |
 | "All answered" | F20 |
 
 ### Merge review (`Merge`)
 
 | Design element | Feature |
 | --- | --- |
-| Breadcrumb, History, status chip | F24, F13 |
+| Breadcrumb, History, status chip | F24. The link waits for this screen; the page it opens is built (F13) |
 | Gate result and reasons | F24 |
 | Gate conditions table | F24, blocked (G10) |
 | Acceptance criteria and evidence | F24 |
@@ -470,7 +472,7 @@ Every screen, state and action in `design/project`, except the "Prototype only" 
 
 | Design element | Feature |
 | --- | --- |
-| Filters, clear, count, table, empty result | F13 |
+| Filters, clear, count, table, empty result | F13, with an "Apply" button |
 | Task button filters the list | F13 |
 | "Export CSV" | F14 |
 | CSV preview | Not built: the design says the real app downloads the file |

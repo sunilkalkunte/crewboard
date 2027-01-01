@@ -34,7 +34,7 @@
 {% block main %}
 <div id="spec">
 <p class="state" id="stale" hidden>This task can no longer be read. What is shown may be out of date.</p>
-<p class="crumbs"><a id="to-board" href="/">Board</a> / <span class="mono"><a id="to-task" href="/repos/{{ spec.repo.id }}/tasks/{{ spec.id }}">{{ spec.id }}</a> · {{ spec.repo.name }}</span></p>
+<p class="crumbs"><a id="to-board" href="/">Board</a> / <span class="mono"><a id="to-task" href="/repos/{{ spec.repo.id }}/tasks/{{ spec.id }}">{{ spec.id }}</a> · {{ spec.repo.name }}</span> · <a id="to-history" href="/audit?task={{ spec.repo.id }}-{{ spec.id }}">History</a></p>
 <div class="task-head">
   <h1 class="task-title text">{{ inline(spec.title) }}</h1>
   <span class="chip {{ spec.kind }}">{{ spec.label }}</span>
