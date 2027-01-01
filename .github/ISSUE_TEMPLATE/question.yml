@@ -1,0 +1,10 @@
+name: Question
+description: Ask how something works
+labels: [question]
+body:
+  - type: textarea
+    attributes:
+      label: Your question
+      description: Issues are public. Remove tokens, credentials and private code.
+    validations:
+      required: true

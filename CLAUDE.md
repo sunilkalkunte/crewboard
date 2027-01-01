@@ -9,7 +9,7 @@ swfactory owns the whole flow: agents, reviews, verdicts and the merge gate. Cre
 - `design/features.md`: what to build, in what order. If it is missing, stop and say so.
 - `design/project/`: the UI design (`*.dc.html`, one file per screen). A reference for layout and behaviour, not production code. Follow the design. If something is missing or cannot be built as drawn, say so before inventing a replacement.
 - `docs/architecture.md`, `docs/backlog.md`, `docs/swfactory-gaps.md`.
-- swfactory's source is in `~/Code/swfactory`. Never edit it.
+- swfactory's source is at https://github.com/sunilkalkunte/swfactory. The maintainer keeps a checkout in `~/Code/swfactory`. Never edit it.
 
 ## Stack
 

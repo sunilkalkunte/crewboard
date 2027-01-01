@@ -5,6 +5,8 @@
 Use **Report a vulnerability** on this repository's Security tab. Do not describe the problem in a
 public issue or pull request.
 
+Only if you cannot use GitHub's private reporting, email security@sunilkalkunte.in.
+
 There are no releases yet, so fixes go to `main` only.
 
 A problem in swfactory's agents, hooks or merge gate belongs to

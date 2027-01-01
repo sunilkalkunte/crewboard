@@ -56,8 +56,9 @@ Then open Projects and add the full path of a repository.
 Crewboard listens on 127.0.0.1 only.
 
 In a registered repository it reads `factory.config.json`, `.factory/events.jsonl`, and each task's
-`status.json` and `spec.md`. It checks that `.git` exists. It changes nothing there and runs no
-command there.
+`status.json` and `spec.md`. For Task detail it also reads the reviewers' verdicts and `checks.json`
+of each round. Check output can contain secrets: it is shown on the page and never stored or logged.
+Crewboard checks that `.git` exists. It changes nothing in the repository and runs no command there.
 
 It stores the registered repositories, and who added or removed each one and when, in
 `~/.crewboard/crewboard.db`. That history stays after a repository is removed. Set
