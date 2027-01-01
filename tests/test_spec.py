@@ -510,6 +510,7 @@ LONG = {
     "ticks on lines": "`\n" * (MIB // 2),
     "fences": "```\n" * (MIB // 4 - 1) + "```",
     "long fence": "~" * (MIB // 2) + "\n" + "~" * (MIB // 2 - 1),
+    "lines in a long fence": "~" * (MIB // 2) + "\n" * (MIB // 2),
     "spaces": "### " + " " * (MIB - 4),
     "paragraphs": "a\n\n" * (MIB // 3),
     "sections": "## a\n" * (MIB // 5),

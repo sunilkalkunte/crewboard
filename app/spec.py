@@ -130,7 +130,8 @@ def fenced(text: str) -> Iterator[Line]:
             yield line, "in"
             end = line.strip(" \t")
             # It may be indented by up to 3 more than the start, as in Markdown.
-            if end == fence[0] * max(len(end), len(fence)) and indent(line) <= column + 3:
+            same = len(end) >= len(fence) and not end.strip(fence[0])
+            if same and indent(line) <= column + 3:
                 fence = ""
         elif found := FENCE.match(line):
             fence, column = found[1], width(line[: found.start(1)])
