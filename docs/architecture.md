@@ -15,9 +15,10 @@ One Python process on 127.0.0.1, serving one person's browser.
 | web | FastAPI routes, Jinja templates, plain CSS, HTMX fragments | F01, F02 |
 | access | Binds to 127.0.0.1, checks the `Host` header, Sign in screen, token, session, sign out, cross-site request protection, the person's name | F01 |
 | store | SQLite: registered repos and Crewboard's own actions | F03 |
-| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06, F08, F09, F10 |
+| reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06, F08, F09, F10, F11 |
 | views | Turns records into board, inbox, audit and metrics data | F06 onwards |
 | detail | Turns one task's status, events, verdicts, checks and diff into the header, stages, activity, review verdicts, diff and check results of Task detail | F08, F09, F10 |
+| spec | Turns one task's `spec.md` and status into the spec view: title, risk, sections and their formatting | F11 |
 | live | Runs checks with the reader's `watch` and tells open pages over SSE that a check was completed, and whether the tasks may have changed | F07 |
 | control | Calls swfactory's control interface and shows accepted or refused. Not started until swfactory ships it | F17 |
 
@@ -48,7 +49,7 @@ A missing status or event file is normal. The installed swfactory version is sho
 
 ### Records and problems (F05)
 
-No page calls these two; the Board and Task detail have their own calls (below), which give the same records. All of them read the files afresh on every call.
+No page calls `records`. The spec view calls `task`; the Board and Task detail have their own calls (below), which give the same records. All of them read the files afresh on every call.
 
 | Call | Gives |
 | --- | --- |
@@ -107,6 +108,26 @@ A card opens `/repos/<repo id>/tasks/<task id>`, with the registry's repo id, be
 - The diff can hold secrets, so it is shown escaped and never stored or logged.
 - **Checks** is not in the design. It is below the other two panels. It lists every check of every round that was read, latest first, with its name, command, pass or fail, and exit code. The output is behind a disclosure that starts closed. It can hold secrets, so it is shown escaped and never stored or logged. Terminal colour codes are removed. swfactory keeps only the end of a long output, and the panel says so.
 - **What cannot be read** in a round is shown with its path and reason, and the rest of the page still shows. All three panels say how many older round folders were not read. If the task folder cannot be listed, all three give its path and reason, and each reviewer says "cannot be read".
+
+### Spec view (F11)
+
+`/repos/<repo id>/tasks/<task id>/spec` shows a task's whole spec, read only. A "Spec" link on Task detail opens it, for a task in every state. It follows the design's Spec approval screen, without its actions (F18, F19, F22), the History link (F13), the files table and the required verdicts (G9). `app/spec.py` builds it. An unknown repo, or a task without a valid `status.json`, gives 404.
+
+| Call | Gives |
+| --- | --- |
+| `task_spec(path, task_id)` | The whole text of one task's `spec.md`, "missing" or a problem |
+
+- **Reading**: `task_spec` follows the reader rules above and reads up to 1 MiB (1,048,576 bytes). Besides an empty file, it refuses one that is not valid UTF-8. The page calls it and `task(path, task_id)` off the event loop, on every request, and opens only `status.json` and `spec.md`.
+- **Status** comes from `status.json`, with the Board's label. The `status` in the front matter is not shown.
+- **Risk** comes from the front matter of `spec.md`, which starts with `---` on the first line and ends at the next `---` line. It needs exactly one `risk:` line, with `low` or `high`. Otherwise the page says "Risk not recorded in spec.md". When `status.json` records a risk that differs, the page says which. Neither is corrected from the other.
+- **Title**: the first line that starts with `# `, after the front matter, outside a fenced block and before the first `## ` heading, in full. Otherwise it is the task id. The Board and Task detail keep their own rule (above), so the titles can differ.
+- **Main column**: Requirement (as "Your goal"), Acceptance criteria, Summary, Out of scope, UI and Decisions, then every other section in file order. Text above the first section comes first.
+- **Side column**: the risk level with the Risk section, Size, Open questions, and "Back to board".
+- **Section names** are matched exactly, apart from trailing spaces. A section that is missing or empty says so. One that appears more than once shows every occurrence. No text after the front matter is dropped. Front matter that never ends is shown as text, and the sections after it are still placed.
+- **Formatting**: paragraphs with their line breaks, subheadings from `###` down, bulleted and numbered lists, and inline code between single backticks on one line. An item is nested when it is indented by at least 2 more than the one above it, up to 10 levels; deeper items are shown at level 10. Numbers are shown as written. Everything else, such as tables, fenced blocks, links, images and HTML, appears as written. Tables and fenced blocks are in a fixed-width font. A `## ` line in a fenced block starts no section, and a fence that is never closed runs to the end of the file.
+- **Safety**: `app/spec.py` gives plain text and fixed element names, and the template escapes all text. No text from the spec becomes a link, an image or part of an element id, and none is stored or logged.
+- **A spec that cannot be used** is missing, a link, not a regular file, over the limit, unreadable, empty or not valid UTF-8. The page then shows the breadcrumb, the task id as heading, the status, the path and a fixed reason, with no sections and no risk.
+- **Live updates**: the page is replaced in place like Task detail (see [In the browser](#in-the-browser)).
 
 ## Data model
 
@@ -191,7 +212,7 @@ Consequences to keep visible in the UI:
 | Sign in | Crewboard's token and session | Sign in, sign out | Nothing |
 | Board | status.json of every task; title from spec.md; repo name from the registry | Open a task | Hand merges in Done before swfactory records them, agent strip, "Medium" risk (G1, G6, G15) |
 | Task detail | status.json, title from spec.md, that task's events (F08); verdicts and checks of the newest rounds (F09); the newest `diff.patch` (F10) | Start, stop (Release 3) | Live agent activity (G6), whether a build still runs (G14) |
-| Spec approval | spec.md, status.json | Approve, send back (Release 2) | Files likely to change, required verdicts (G9) |
+| Spec approval | spec.md, status.json. The view is built (F11) | Approve, send back (Release 2) | Files likely to change, required verdicts (G9) |
 | Inbox | Queue and badge: `needs_human`. "Also waiting": `awaiting_approval` and `would_merge` | Answer (Release 2) | Questions (G5) |
 | Merge review | spec.md, status.json, approver.json and other verdicts, factory.config.json | Merge, send back (Release 3) | Gate conditions, merge (G10) |
 | Audit | events.jsonl of every repo, plus Crewboard's `actions` | Filter, export | Names of people, hand merges before swfactory records them (G1, G7) |
@@ -240,7 +261,7 @@ A **check** is one pass over the registered repos and `watch` for each of them. 
 
 | Event | Means |
 | --- | --- |
-| `changed` | A check was completed, and the Board or Task detail may differ. The first completed check of a stream always counts as a change |
+| `changed` | A check was completed, and the Board, Task detail or the spec view may differ. The first completed check of a stream always counts as a change |
 | `same` | A check was completed, and nothing changed |
 | `waiting` | A check is still running or has failed. Crewboard is there, but the data gets older |
 
@@ -253,9 +274,10 @@ An event is due at most 3 seconds after the previous one. The stream ends when i
 - **Data age**: the time since the browser last heard of a completed check. It is not the time since the last file change. A slow or failed check lets it grow without the connection counting as lost.
 - **Board**: replaced as one area, `#board`, which is everything below the heading. HTMX fetches `/` and swaps that area on `changed`, soon after each connection, and once a minute so that card ages move. Focus returns to the same card or region by its `id`, or goes to the main content if that is gone. The scroll positions are put back. A response that is not the Board is never swapped in, and the fetch is tried again after 5 seconds.
 - **Task detail**: replaced in the same way as one area, `#task`, which is everything below the app header. A check output that was opened stays open. The chosen file of the diff stays chosen, with its sideways scroll position, and the first file is shown if it is gone. HTMX fetches the page's own address. If the fetch falls between swfactory's write of `status.json` and its append to the event log, the event appears at the next refresh, within 65 seconds. If the task can no longer be read (404), the last content stays with a note that says so, until a later fetch succeeds.
+- **Spec view**: replaced in the same way as one area, `#spec`, which is everything below the app header, also when the spec becomes unreadable or readable again. A task that can no longer be read (404) is handled as on Task detail.
 - **File choice**: a file button, or a finding's link, shows one file of the diff and hides the others, which are all in the page. A link also brings the panel into view and focuses the file's button. The choice is kept in the page only, not in the address or browser storage.
-- **Other pages** are never replaced, so typed text is safe. The design's note to swap one card or panel at a time is met by these two areas, because neither holds a field to type in.
-- **HTMX** is loaded on the Board and Task detail only, with eval, script tags, its injected styles and its history turned off. It keeps only the path of the page, `/` or `/repos/<repo id>/tasks/<task id>`, in the tab's session storage.
+- **Other pages** are never replaced, so typed text is safe. The design's note to swap one card or panel at a time is met by these three areas, because none holds a field to type in.
+- **HTMX** is loaded on the Board, Task detail and the spec view only, with eval, script tags, its injected styles and its history turned off. It keeps only the path of the page, `/`, `/repos/<repo id>/tasks/<task id>` or `/repos/<repo id>/tasks/<task id>/spec`, in the tab's session storage.
 - **Lost connection or ended session**: `EventSource` cannot tell these apart. Before each connection the script asks for `/sign-in` without following a redirect. A redirect means that the session is valid, the form means that it has ended, and no answer means that Crewboard cannot be reached. The connection also counts as lost when a stream cannot be opened twice in a row or is silent for 10 seconds.
 - **Ended session**: the tab goes to `/sign-in?ended`, which shows "Session ended" even when another tab's sign out has removed the cookie.
 - **While lost**: the banner is shown, the script tries every 5 seconds, and adding and removing a repo are off.

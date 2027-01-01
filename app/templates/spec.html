@@ -1,0 +1,73 @@
+{% extends "shell.html" %}
+{% block title %}{{ spec.id }} spec{% endblock %}
+{% block head %}
+{% include "htmx.html" %}
+{{ super() }}
+{% endblock %}
+{% macro inline(parts) %}{% for part in parts %}{% if loop.index is odd %}{{ part }}{% else %}<code class="mono">{{ part }}</code>{% endif %}{% endfor %}{% endmacro %}
+{% macro show(blocks) %}
+{%- for block in blocks %}
+{%- if block.items %}
+<{{ block.tag }} role="list">
+{%- for item in block.items %}
+<li>{% if item.number %}<span>{{ item.number }}</span>{% endif %}<div>{{ show(item.blocks) }}</div></li>
+{%- endfor %}
+</{{ block.tag }}>
+{%- else %}
+<{{ block.tag }} class="text{% if block.tag == "pre" %} mono{% endif %}">{{ inline(block.parts) }}</{{ block.tag }}>
+{%- endif %}
+{%- endfor %}
+{%- endmacro %}
+{% macro body(section) %}
+{% for blocks in section.texts %}
+<div class="spec-part reading">{% if blocks %}{{ show(blocks) }}{% else %}<p class="quiet">This section is empty.</p>{% endif %}</div>
+{% else %}
+<div class="spec-part reading"><p class="quiet">Not in this spec.</p></div>
+{% endfor %}
+{% endmacro %}
+{% macro card(section) %}
+<section class="card">
+  <h2 class="ph text">{{ inline(section.heading) }}</h2>
+  {{ body(section) }}
+</section>
+{% endmacro %}
+{% block main %}
+<div id="spec">
+<p class="state" id="stale" hidden>This task can no longer be read. What is shown may be out of date.</p>
+<p class="crumbs"><a id="to-board" href="/">Board</a> / <span class="mono"><a id="to-task" href="/repos/{{ spec.repo.id }}/tasks/{{ spec.id }}">{{ spec.id }}</a> · {{ spec.repo.name }}</span></p>
+<div class="task-head">
+  <h1 class="task-title text">{{ inline(spec.title) }}</h1>
+  <span class="chip {{ spec.kind }}">{{ spec.label }}</span>
+</div>
+<div class="pair">
+<div class="spec-main">
+  {% if spec.reason %}
+  <p class="state"><strong>The spec cannot be shown.</strong><span class="mono">.factory/{{ spec.id }}/spec.md</span><span>{{ spec.reason }}</span></p>
+  {% endif %}
+  {% if spec.before %}
+  <section class="card" aria-label="Before the first section"><div class="spec-part reading">{{ show(spec.before) }}</div></section>
+  {% endif %}
+  {% for section in spec.main %}{{ card(section) }}{% endfor %}
+</div>
+<aside class="spec-side" aria-label="Risk, size and open questions">
+  {% if spec.side %}
+  <section class="card">
+    <h2 class="ph">Risk</h2>
+    <div class="spec-part">
+      {% if spec.risk %}
+      <p class="level"><span class="bars {{ 'b3' if spec.risk == 'high' else 'b1' }}" aria-hidden="true"><i></i><i></i><i></i></span><strong>{{ spec.risk }} risk</strong></p>
+      {% else %}
+      <p>Risk not recorded in spec.md</p>
+      {% endif %}
+      {% if spec.recorded %}<p class="quiet">status.json records {{ spec.recorded }} risk.</p>{% endif %}
+    </div>
+    {{ body(spec.side["Risk"]) }}
+  </section>
+  {{ card(spec.side["Size"]) }}
+  {{ card(spec.side["Open questions"]) }}
+  {% endif %}
+  <p><a class="btn" id="back-to-board" href="/">Back to board</a></p>
+</aside>
+</div>
+</div>
+{% endblock %}

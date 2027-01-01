@@ -32,6 +32,7 @@ WHY: dict[Reason, str] = {
     "empty": "This file is empty.",
     "invalid": "This file does not hold a valid JSON object.",
     "not_diff": "Crewboard cannot read this file as a Git diff.",
+    "not_text": "This file is not valid UTF-8 text.",
     "unsupported_version": "This file uses a format version that Crewboard does not support.",
     "unexpected": "This file has unexpected content.",
 }

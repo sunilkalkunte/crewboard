@@ -1,12 +1,12 @@
-// Shows whether Crewboard is live, and keeps the Board and Task detail up to date. A module, so its names are its own.
+// Shows whether Crewboard is live, and keeps the Board, Task detail and the spec view up to date. A module, so its names are its own.
 const RETRY = 5000;
 const SILENCE = 10000;
 const REFRESH = 60000;
 const FIRST_RUN = ".first-run a"; // the only link in the Board without an id
-const [chip, age, back, main, board, task] = ["live", "age", "back", "main", "board", "task"].map(
+const [chip, age, back, main] = ["live", "age", "back", "main"].map(
   (id) => document.getElementById(id),
 );
-const area = board ?? task; // what is replaced
+const area = document.querySelector("#board, #task, #spec"); // what is replaced
 const banner = document.createElement("div");
 banner.className = "lost";
 banner.setAttribute("role", "alert");
@@ -181,7 +181,8 @@ area?.addEventListener("htmx:beforeSwap", (event) => {
   const here = new URL(xhr.responseURL).pathname === location.pathname;
   event.detail.shouldSwap = here && xhr.status === 200;
   // The next swap hides the note again.
-  if (task && here && xhr.status === 404) document.getElementById("stale").hidden = false;
+  const stale = document.getElementById("stale"); // not on the Board
+  if (stale && here && xhr.status === 404) stale.hidden = false;
   if (!event.detail.shouldSwap) return;
   // Kept also while a diff cannot be read.
   file = area.querySelector(".files [aria-pressed=true]")?.id ?? file;

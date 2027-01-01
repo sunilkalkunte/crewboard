@@ -17,8 +17,9 @@ approve, stop or merge anything.
 | Projects: add, remove and check repositories | Built |
 | Board | Built |
 | Task detail | Stages, agent activity, review verdicts, the diff and check results |
+| Spec approval | The spec view is built: the whole spec with its risk. Approving is not built |
 | Inbox, Audit, Metrics | Not built. The page says so |
-| Spec approval, Merge review, New task, Settings | Not built |
+| Merge review, New task, Settings | Not built |
 
 Approving, starting, stopping and merging also need a control interface in swfactory that does not
 exist yet. What is planned, and in what order, is in [docs/backlog.md](docs/backlog.md).
@@ -56,9 +57,9 @@ Then open Projects and add the full path of a repository.
 Crewboard listens on 127.0.0.1 only.
 
 In a registered repository it reads `factory.config.json`, `.factory/events.jsonl`, and each task's
-`status.json` and `spec.md`. For Task detail it also reads the reviewers' verdicts and `checks.json`
-of each round, and the newest round's `diff.patch`. Check output and the diff can contain secrets: they
-are shown on the page and never stored or logged.
+`status.json` and `spec.md`. The spec view shows `spec.md` in full. For Task detail it also reads the
+reviewers' verdicts and `checks.json` of each round, and the newest round's `diff.patch`. Check output
+and the diff can contain secrets: they are shown on the page and never stored or logged.
 Crewboard checks that `.git` exists. It changes nothing in the repository and runs no command there.
 
 It stores the registered repositories, and who added or removed each one and when, in

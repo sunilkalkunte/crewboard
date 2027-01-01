@@ -9,3 +9,4 @@ There is no release yet.
 - Add, remove and check repositories.
 - A Board of tasks across repositories, updated live.
 - Task detail with stages, agent activity, review verdicts, the diff and check results.
+- A read-only spec view with the acceptance criteria, risk level and every other section of a spec.
