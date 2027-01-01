@@ -1,4 +1,6 @@
-"""The header, the themes and the stylesheet. The numbers are those of the F02 spec."""
+"""The header, the themes and the stylesheet. The numbers are those of the F02 spec.
+
+The colors and shapes are those of the v2 style sheet."""
 
 import re
 from collections.abc import Iterator
@@ -35,7 +37,7 @@ def client() -> Iterator[TestClient]:
 def rules(css: str) -> dict[str, dict[str, str]]:
     """Selector -> declarations, with the design's .cb wrapper and quote style taken out."""
     found: dict[str, dict[str, str]] = {}
-    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css.replace("'", '"')):
+    for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css.replace("'", '"').replace("/* v2 soft surface style */", "")):
         pairs = dict(pair.split(":", 1) for pair in body.split(";") if pair)
         for selector in selectors.split(","):
             selector = re.sub(r"^\.cb(?=\[)", ":root", selector.strip())
@@ -43,8 +45,9 @@ def rules(css: str) -> dict[str, dict[str, str]]:
     return found
 
 
+# The design needs !important to beat its inline styles. The app has none to beat.
 OURS = rules(CSS)
-THEIRS = rules(DESIGN)
+THEIRS = rules(DESIGN.replace("!important", ""))
 
 
 class Outline(HTMLParser):
@@ -139,13 +142,15 @@ def test_the_theme_is_set_before_the_page_is_drawn(client: TestClient, path: str
 def test_color_tokens_match_the_design() -> None:
     for ours, theirs in [(":root", ".cb"), (":root[data-theme=dark]", ":root[data-theme=dark]")]:
         tokens = {name: value for name, value in THEIRS[theirs].items() if name[:2] == "--"}
-        assert len(tokens) == 17
+        assert len(tokens) == 23
         assert OURS[ours] == tokens
 
 
 def test_components_match_the_design() -> None:
     # Links as buttons need no rule of their own here, because no other rule outranks .btn.
     covered = {".cb", ":root[data-theme=dark]", "a.btn", "a.btn.primary"}
+    # The usage meter waits for usage data (G17), and the prototype's controls are not built.
+    covered |= {".meter", ".meter i", 'aside[aria-label="Prototype controls"]'}
     assert len(THEIRS) > 40
     for selector, declarations in THEIRS.items():
         if selector not in covered:
@@ -161,7 +166,9 @@ def test_components_match_the_design() -> None:
     assert OURS[".btn.destructive"] == {"border-color": "var(--bad)", "color": "var(--bad)"}
     # Equal weight, so the later rule wins: a disabled button must look disabled.
     assert CSS.index(".btn:disabled{") > CSS.index(".btn.destructive{") > CSS.index(".btn.primary{")
-    assert "shadow" not in CSS
+    # Only the design's shadows: its three, and the glow of the dot on the current screen.
+    shadows = set(re.findall(r"box-shadow:([^;}]+)", CSS))
+    assert shadows == {"var(--raise)", "var(--lift)", "var(--press)", "none", "0 0 6px rgba(226,114,58,.7)"}
 
 
 def test_each_status_has_its_own_shape_and_colors() -> None:
