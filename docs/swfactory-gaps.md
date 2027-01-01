@@ -46,7 +46,7 @@ Nothing here is to be worked around.
 
 ## Problems found while building with swfactory
 
-Seen while building F01 to F04. These are faults or limits to fix in swfactory, not missing data.
+P1 to P4 were seen while building F01 to F04, and P5 and P6 while building later features. These are faults or limits to fix in swfactory, not missing data.
 
 | Id | Problem | Evidence | Effect |
 | --- | --- | --- | --- |
@@ -54,6 +54,8 @@ Seen while building F01 to F04. These are faults or limits to fix in swfactory, 
 | P2 | Opening the pull request for F03 failed once | `git push` was rejected with "cannot lock ref: reference already exists", although the branch was then on GitHub at the built commit. Running `publish.py` again worked. Cause unknown | The task showed `needs_human` with a `pull_request` event `failed` until the second run |
 | P3 | No step looks at the built UI | For F03 the builder had no browser, and the UX reviewer read markup and styles only | Layout, themes and wrapping reach the pull request unchecked |
 | P4 | The guard blocks commands that only mention a hook script | A Python heredoc that edited this document was refused with "agents may not run the factory's hooks", because its text named a hook script. `guard.py` matches the name anywhere in inline code | Harmless edits are refused |
+| P5 | A saved diff can differ from what git wrote | Checked against swfactory plugin 0.2.1. `git()` in `scripts/common.py` reads git's output with `text=True`, and `checks.py` writes that to `round-<n>/diff.patch`. Text mode turns a lone carriage return into a newline | Crewboard's parser then usually refuses that diff as a whole, and Task detail shows the reason instead of the diff |
+| P6 | The risk is read from `spec.md` in two ways | Checked against swfactory plugin 0.2.1. `low_risk()` in `common.py` looks only at the front matter and wants exactly one `risk: low` line. `status.py` takes, for `status.json`, the first line anywhere in the file that matches `risk: low` or `risk: high` | The two can disagree. The spec view then says that `status.json` records a different risk |
 
 ## Where the design differs from how swfactory works
 

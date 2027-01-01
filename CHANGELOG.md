@@ -10,3 +10,5 @@ There is no release yet.
 - A Board of tasks across repositories, updated live.
 - Task detail with stages, agent activity, review verdicts, the diff and check results.
 - A read-only spec view with the acceptance criteria, risk level and every other section of a spec.
+- A "Needs you now" list on the Board, an Inbox of the tasks that need a human, and their number in the
+  header of every page.

@@ -1,0 +1,46 @@
+{% extends "shell.html" %}
+{% from "need_link.html" import need_link %}
+{% block head %}
+{% include "htmx.html" %}
+{{ super() }}
+{% endblock %}
+{% block main %}
+<h1>{{ screen }}</h1>
+<div id="inbox">
+{% if not registered %}
+{% include "first_run.html" %}
+{% else %}
+{% if board.unread %}
+<p>Some tasks could not be read and are not counted. <a id="to-unread" href="/">See them on the Board</a></p>
+{% endif %}
+{% if board.escalated %}
+<section class="card inbox" aria-labelledby="needs-human">
+  <h2 class="ph" id="needs-human">Needs human · {{ board.escalated | length }}</h2>
+  <ul class="plain rows">
+    {% for need in board.escalated %}
+    <li>
+      <div>
+        <strong>{{ need.card.title }}</strong>
+        <span class="mono quiet">{{ need.card.id }} · {{ need.card.repo.name }} · {{ need.card.age }}</span>
+        {% if need.reasons %}
+        <ul class="reasons">
+          {% for reason in need.reasons %}
+          <li class="text">{{ reason }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="quiet">No reason recorded</p>
+        {% endif %}
+      </div>
+      {{ need_link(need) }}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<p class="nothing">Nothing is escalated{% if board.unread %} in the tasks Crewboard could read{% endif %}.</p>
+{% endif %}
+<p class="quiet">Also waiting: {% for word, count in board.also %}<a id="also-{{ word }}" href="/">{{ count }}</a>{{ " and " if not loop.last }}{% else %}no specs or merges{% if board.unread %} in the tasks Crewboard could read{% endif %}{% endfor %}.</p>
+{% endif %}
+</div>
+{% endblock %}

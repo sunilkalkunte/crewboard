@@ -15,10 +15,11 @@ approve, stop or merge anything.
 | --- | --- |
 | Sign in | Built |
 | Projects: add, remove and check repositories | Built |
-| Board | Built |
+| Board | Built: lists what needs you, above the tasks in four columns |
 | Task detail | Stages, agent activity, review verdicts, the diff and check results |
 | Spec approval | The spec view is built: the whole spec with its risk. Approving is not built |
-| Inbox, Audit, Metrics | Not built. The page says so |
+| Inbox | A read-only list of the tasks that need a human, with the recorded reasons. Answering is not built |
+| Audit, Metrics | Not built. The page says so |
 | Merge review, New task, Settings | Not built |
 
 Approving, starting, stopping and merging also need a control interface in swfactory that does not

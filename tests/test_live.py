@@ -398,13 +398,13 @@ def test_signed_in_pages_are_live(client: TestClient, path: str) -> None:
     assert '<script src="/static/live.js" type="module"></script>' in page
     assert page.count('id="board"') == (path == "/")
     # HTMX keeps the path of a page in browser storage, so only pages that update in place load it.
-    assert ("/static/htmx-2.0.11.min.js" in page) == (path == "/")
+    assert ("/static/htmx-2.0.11.min.js" in page) == (path in ("/", "/inbox"))
 
 
 def test_htmx_runs_without_eval_styles_scripts_or_history(client: TestClient, repo: Path) -> None:
     add(client, repo)
     save(repo)
-    for path in ("/", "/repos/1/tasks/001-a", "/repos/1/tasks/001-a/spec"):
+    for path in ("/", "/inbox", "/repos/1/tasks/001-a", "/repos/1/tasks/001-a/spec"):
         page = client.get(path).text
         assert '<script src="/static/htmx-2.0.11.min.js" defer></script>' in page
         config = re.search(r"<meta name=\"htmx-config\" content='([^']+)'>", page)
@@ -424,9 +424,9 @@ def test_sign_in_is_not_live(client: TestClient) -> None:
 
 def test_the_board_is_one_area_with_stable_ids(client: TestClient, repo: Path) -> None:
     def area() -> str:
-        page = client.get("/").text
-        assert page.index("<h1>Board</h1>") < page.index('<div id="board">')
-        return page.split('<div id="board">')[1].split("</main>")[0]
+        main = client.get("/").text.split('<main id="main" tabindex="-1">')[1].split("</main>")[0]
+        assert main.strip().startswith('<div id="board">') and main.count("<h1>") == 1
+        return main
 
     assert "Add your first repository" in area()
     add(client, repo)

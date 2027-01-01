@@ -1,14 +1,32 @@
 {% extends "shell.html" %}
+{% from "need_link.html" import need_link %}
 {% block head %}
 {% include "htmx.html" %}
 {{ super() }}
 {% endblock %}
 {% block main %}
-<h1>{{ screen }}</h1>
 <div id="board">
-{% if not repos %}
+{% if not registered %}
+<h1>{{ screen }}</h1>
 {% include "first_run.html" %}
 {% else %}
+<h1>{{ board.headline }}</h1>
+{% if board.unread %}
+<p>Some tasks could not be read and are not counted.</p>
+{% endif %}
+{% if board.waiting %}
+<section class="card needs" aria-labelledby="needs-you">
+  <h2 class="ph" id="needs-you">Needs you now · {{ board.waiting | length }}</h2>
+  <ul class="plain rows">
+    {% for need in board.waiting %}
+    <li>
+      <div><strong>{{ need.what }}</strong><span class="quiet">{{ need.card.id }} · {{ need.card.repo.name }} · {{ need.card.title }}</span></div>
+      {{ need_link(need) }}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% if board.unread %}
 <section class="card unread" aria-labelledby="unread">
   <h2 class="ph" id="unread">Could not be read</h2>
@@ -41,9 +59,6 @@
   </section>
   {% endfor %}
 </div>
-{% if board.empty %}
-<p class="nothing">Nothing needs you.</p>
-{% endif %}
 {% endif %}
 </div>
 {% endblock %}

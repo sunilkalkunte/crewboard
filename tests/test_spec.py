@@ -150,7 +150,9 @@ def test_the_link_on_task_detail(client: TestClient, repo: Path, state: str) -> 
     assert link in client.get(TASK).text
     (repo / SPEC).mkdir()
     assert link in client.get(TASK).text
-    assert f'href="{TASK}"' in client.get("/").text and PAGE not in client.get("/").text
+    # Only the row of a spec that waits for approval leads straight to the spec.
+    board = client.get("/").text
+    assert f'href="{TASK}"' in board and (PAGE in board) == (state == "awaiting_approval")
 
 
 # AC-2
@@ -214,7 +216,7 @@ def test_what_is_opened(client: TestClient, repo: Path, monkeypatch: pytest.Monk
         page(client)
     monkeypatch.undo()
     assert set(opened) == {".factory", ".factory/001-a", STATUS, SPEC}
-    assert opened.count(SPEC) == 2
+    assert opened.count(SPEC) == 4  # for the page and for the badge, each time
     assert client.get("/loop").json() not in threads
 
 
@@ -581,7 +583,7 @@ def test_the_page_is_one_area(client: TestClient, repo: Path) -> None:
         assert main.startswith('<div id="spec">') and main.endswith("</div>")
         [note] = re.findall(r'<p[^>]* id="stale"[^>]* hidden>(.*?)</p>', found)
         assert note == "This task can no longer be read. What is shown may be out of date."
-    assert '"#board, #task, #spec"' in SCRIPT
+    assert '"#board, #inbox, #task, #spec"' in SCRIPT
     assert OURS["#spec"]["display"] == "contents"
 
 

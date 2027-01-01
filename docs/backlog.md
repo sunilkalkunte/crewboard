@@ -116,7 +116,7 @@ Risk: **high**, set in its spec, because it adds an untrusted read (`spec.md`), 
 - AC-1: Tasks from every registered repo appear in the column given by the mapping in architecture.md.
 - AC-2: A card shows state chip, age, title, id, repo, round and risk (low or high).
 - AC-3: Each column heading shows its count.
-- AC-4: With no tasks, the empty state is shown, saying "Nothing needs you." with no claim about the agents.
+- AC-4: With no tasks, the empty state is shown, saying "Nothing needs you." with no claim about the agents. Since F12 this is the Board's headline, shown whenever no task waits and everything could be read.
 - AC-5: A task whose files cannot be read is shown as unreadable, not dropped.
 - AC-6: Titles and other repo text are escaped.
 - AC-7: A card opens Task detail.
@@ -129,12 +129,12 @@ Carried over from F05: the Board calls the reader off the event loop and never r
 Screen: all; States "Lost connection".
 Risk: **high**, set in its spec, because it changes the Content-Security-Policy in `app/access.py`, adds a long-lived signed-in route and a new way to reach "Session ended", and adds file watching to the reader, the main trust boundary · Control: no · Blocked by: nothing · Gate: **likely, reviewer's judgement** (authentication). It uses `EventSource` and the HTMX already pinned, so there is no new dependency.
 
-The Board, Task detail (since F08) and the spec view (since F11) update in place. Projects keeps "Check again".
+The Board, Task detail (since F08), the spec view (since F11) and the Inbox (since F12) update in place. On every other signed-in page only the Inbox badge does (since F12). Projects keeps "Check again".
 
 - AC-1: With the Board open in a visible tab, a change to a repo, task folder, `status.json` or `spec.md` that it is built from appears within 5 seconds without a reload.
 - AC-2: The header of every signed-in page shows "Live" and the time since the last completed check, not since the last file change.
 - AC-3: When Crewboard cannot be reached, the banner says "Connection to Crewboard lost.", with the time of the last data and "Retry now". Adding and removing a repo are off until the connection returns.
-- AC-4: An update replaces the Board below its heading as one area and keeps focus and scroll positions. Task detail (F08) and the spec view (F11) do the same. Other pages are never replaced, so typed text is kept.
+- AC-4: An update replaces the Board as one area, since F12 with its headline, and keeps focus and scroll positions. Task detail (F08), the spec view (F11) and the Inbox below its heading (F12) do the same. Other pages are never replaced, apart from the number in the Inbox badge, so typed text is kept.
 - AC-5: The stream requires a signed-in session and ends with it. A tab whose session has ended goes to Sign in, which shows "Session ended".
 
 ### F08 Task detail: stage timeline and agent activity
@@ -185,14 +185,16 @@ Risk: **high**, set in its spec, because it extends `app/reader.py`, the main tr
 
 ### F12 "Needs you" list
 Screen: Board, Inbox.
-Risk: **low** · Control: no · Blocked by: G5 (questions) · Gate: no.
+Risk: **high**, set in its spec, because it changes the header and the browser script of every signed-in page, including the add and remove forms, makes each of those pages read the registered repos, shows more untrusted repo text (`reasons`), and has focus, scroll and a layout that only a person can confirm · Control: no · Blocked by: nothing for what was built. Questions wait for G5 and F20 · Gate: no.
 
-- AC-1: The board's "Needs you now" lists every task in `awaiting_approval`, `would_merge` or `needs_human`, with what is needed.
-- AC-2: Each row links to the spec view or task detail.
-- AC-3: The Inbox queue and the nav badge hold the `needs_human` tasks (and questions, once recorded).
-- AC-4: The Inbox's "Also waiting" line counts specs and merges.
-- AC-5: With an empty queue, the empty state says "Nothing is escalated." and keeps the "Also waiting" line.
-- AC-6: An escalated task shows its recorded reasons.
+- AC-1: The Board's headline counts the tasks in `awaiting_approval`, `would_merge` or `needs_human`, and "Needs you now" lists them, longest waiting first, with what is needed. Neither says anything about agents.
+- AC-2: A row for a spec to approve says "Review spec" and opens the spec view. The other rows say "Open task" and open Task detail.
+- AC-3: The Inbox is a read-only list of the `needs_human` tasks, each with its age and every recorded reason, or "No reason recorded".
+- AC-4: The Inbox's "Also waiting" line counts specs and merges, and each count opens the Board.
+- AC-5: With no such task, the Inbox says "Nothing is escalated." and keeps the "Also waiting" line. With no repos it shows the first-run panel.
+- AC-6: When something could not be read, the Board and the Inbox say that it is not counted, and no empty text claims more than Crewboard could read.
+- AC-7: The Inbox link on every signed-in page shows the number of `needs_human` tasks, with an accessible name that says what it means, and no badge at zero.
+- AC-8: The Board, the Inbox and the badge update in place. The badge replaces nothing else, so typed text is kept.
 
 ### F13 Audit timeline with filters and links from a task
 Screen: Audit.
@@ -395,9 +397,9 @@ Every screen, state and action in `design/project`, except the "Prototype only" 
 | Design element | Feature |
 | --- | --- |
 | Headline counting what needs you and agents working | F12; "agents working" is **None** (G6) |
-| "Needs you now", Answer, Review spec, Review merge | F12 |
+| "Needs you now", Answer, Review spec, Review merge | F12, with "Review spec" and "Open task"; answering is F20 and "Review merge" is F24 |
 | "What each agent is doing" strip | **None** (G6) |
-| "Ready to merge" panel, "Review and merge" | **None** by name; nearest F12 and F24 |
+| "Ready to merge" panel, "Review and merge" | **None** by name; nearest F24 |
 | "Stopped" panel, "Decide what happens" | **None** by name; nearest F26 and F20 |
 | Four columns, cards, counts | F06 |
 | Card opens a task | F06 |
@@ -500,7 +502,7 @@ Every screen, state and action in `design/project`, except the "Prototype only" 
 | --- | --- |
 | Sign in: empty, signing in, wrong token, session ended, signed out | F01 |
 | First run | F03 |
-| Empty board | F06 |
+| Empty board | F06, F12 (headline) |
 | Agent working | F08, blocked (G6, G14) |
 | Agent failed; Retry, View full log, Stop | F26, blocked (G13); Retry and full log **None** (G21) |
 | Rate limit; Resume at a time, Change models | F26, blocked (G13); both buttons **None** (G21, G12) |
@@ -536,7 +538,7 @@ Every screen, state and action in `design/project`, except the "Prototype only" 
 | Usage limit and reset time | Header | G17 |
 | "Agents working" in the headline | Board | G6 |
 | "What each agent is doing" strip | Board | G6 |
-| "Ready to merge" panel | Board | Nearest F12, F24 |
+| "Ready to merge" panel | Board | Nearest F24. F12 lists these tasks in "Needs you now" |
 | "Stopped" panel | Board | Nearest F26, F20 |
 | Escalation choices: new task, take over, abandon | Inbox | G22 |
 | "Send back" to the Builder, and its result | Merge review; "Checks failing" state | F19 covers specs only |
