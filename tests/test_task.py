@@ -531,7 +531,7 @@ def test_a_refused_event_log(client: TestClient, repo: Path, kind: str) -> None:
     assert EVENTS in shown and reasons.get(kind, WHY["not_file"]) in shown
     assert "Title In review" in shown and UNKNOWN in shown
     assert "stages" not in found.replace("Stages and activity", "")
-    assert re.findall("<h2[^>]*>(.*?)</h2>", found) == ["Review verdicts", "Checks"]
+    assert re.findall("<h2[^>]*>(.*?)</h2>", found) == ["Review verdicts", "Diff", "Checks"]
     assert NONE not in found
 
 

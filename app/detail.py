@@ -1,7 +1,9 @@
 """Turns one task's status and events into what Task detail shows."""
 
 import re
+from collections import Counter
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from typing import NamedTuple
 
 from app import reader
@@ -9,6 +11,7 @@ from app.reader import (
     REVIEWERS,
     Event,
     EventLog,
+    File,
     Finding,
     Problem,
     Result,
@@ -93,6 +96,8 @@ class Reviewer(NamedTuple):
     summary: str = ""
     findings: tuple[Finding, ...] = ()
     problem: Unread | None = None
+    sha: str = ""
+    links: dict[str, str] | None = None  # the files of the diff that its findings open, by path
 
 
 class Earlier(NamedTuple):
@@ -110,6 +115,29 @@ class Checked(NamedTuple):
     problem: Unread | None
 
 
+class Note(NamedTuple):
+    """A finding in the diff. The message is untrusted text."""
+
+    reviewer: str
+    finding: Finding
+
+
+class Changed(NamedTuple):
+    """A file of the diff. Its text is untrusted, and can hold secrets."""
+
+    id: str  # the same for the same path, and holds none of its text
+    file: File
+    notes: list[Note]  # above the lines
+    inline: dict[int, list[Note]]  # by new line number
+
+
+class Diff(NamedTuple):
+    round: int | None = None  # None: no round that was read has one
+    commit: str = ""  # "" if unknown
+    files: tuple[Changed, ...] = ()
+    problem: Unread | None = None
+
+
 class Reviews(NamedTuple):
     round: int | None  # the highest one read
     skipped: int
@@ -117,6 +145,7 @@ class Reviews(NamedTuple):
     reviewers: list[Reviewer]
     earlier: list[Earlier]
     checks: list[Checked]
+    diff: Diff = Diff()
 
 
 class Detail(NamedTuple):
@@ -154,14 +183,14 @@ def detail(repo: Repo, task_id: str) -> Detail | None:
 
 
 def reviews(repo: Repo, task_id: str, commit: str | None) -> Reviews:
-    """What the "Review verdicts" and "Checks" panels show."""
+    """What the "Review verdicts", "Diff" and "Checks" panels show."""
     found = reader.task_rounds(repo.path, task_id)
     if isinstance(found, Problem):
         unread = [Reviewer(name, UNREADABLE) for name in REVIEWERS]
         return Reviews(None, 0, explained(repo, task_id, found), unread, [], [])
 
     def reviewer(name: str) -> Reviewer:
-        for number, saved, _ in found.rounds:
+        for number, saved, *_ in found.rounds:
             one = saved[name]
             if isinstance(one, Problem):
                 return Reviewer(name, UNREADABLE, problem=explained(repo, task_id, one))
@@ -169,7 +198,9 @@ def reviews(repo: Repo, task_id: str, commit: str | None) -> Reviews:
                 current = commit and one.sha == commit
                 source = "" if current else f"From round {number}, commit {one.sha[:7]}"
                 chip = (one.verdict, VERDICTS[one.verdict])
-                return Reviewer(name, chip, source, one.summary, tuple(one.findings))
+                return Reviewer(
+                    name, chip, source, one.summary, tuple(one.findings), sha=one.sha
+                )
         return Reviewer(name, UNSAVED)
 
     def earlier(one: Round) -> Earlier:
@@ -188,11 +219,59 @@ def reviews(repo: Repo, task_id: str, commit: str | None) -> Reviews:
         results = [one._replace(output=COLOURS.sub("", one.output)) for one in checks.results]
         return Checked(number, checks.sha[:7], bool(commit) and checks.sha == commit, results, None)
 
+    def changes(one: Round) -> Diff:
+        commit = one.checks.sha if isinstance(one.checks, Results) else ""
+        if isinstance(one.diff, Problem):
+            return Diff(one.number, commit, problem=explained(repo, task_id, one.diff))
+        same = [each for each in reviewers if commit and each.sha == commit]
+        files = one.diff if isinstance(one.diff, list) else []
+        return Diff(one.number, commit, tuple(placed_findings(files, same)))
+
+    reviewers = list(map(reviewer, REVIEWERS))
+    diff = next((changes(one) for one in found.rounds if one.diff != "missing"), Diff())
+    # Where a path is listed twice, the entry that takes the findings has the id without a number.
+    links = {one.file.path: one.id for one in diff.files if "-" not in one.id}
+    reviewers = [
+        one._replace(links=links) if diff.commit and one.sha == diff.commit else one
+        for one in reviewers
+    ]
     return Reviews(
         found.rounds[0].number if found.rounds else None, found.skipped, None,
-        list(map(reviewer, REVIEWERS)), list(map(earlier, found.rounds[1:])),
+        reviewers, list(map(earlier, found.rounds[1:])),
         [checked(one.number, one.checks) for one in found.rounds if one.checks != "missing"],
+        diff,
     )  # fmt: skip
+
+
+def placed_findings(files: list[File], reviewers: list[Reviewer]) -> list[Changed]:
+    """The files of a diff with the findings of these reviewers."""
+    # A path is listed twice if a file changed to a link, or back. Findings are for the added entry.
+    owners: dict[str, int] = {}
+    for number, file in enumerate(files):
+        if file.path not in owners or file.kind != "deleted":
+            owners[file.path] = number
+    wanted: dict[str, list[Note]] = {}
+    for one in reviewers:
+        name = "Approver" if one.name == "approver" else f"{ROLES[one.name][1]} reviewer"
+        for finding in one.findings:
+            wanted.setdefault(finding.file, []).append(Note(name, finding))
+    extra: Counter[str] = Counter()
+    found = []
+    for number, file in enumerate(files):
+        key = sha256(file.path.encode()).hexdigest()[:32]
+        notes: list[Note] = []
+        inline: dict[int, list[Note]] = {}
+        if owners[file.path] != number:
+            extra[key] += 1
+            key += f"-{extra[key]}"
+        elif file.path in wanted:
+            shown = {line.new for line in file.lines or () if line.new}
+            for note in wanted[file.path]:
+                place = note.finding.line
+                # A deleted file has no new lines, so all of its findings go above.
+                (inline.setdefault(place, []) if place in shown else notes).append(note)
+        found.append(Changed(key, file, notes, inline))
+    return found
 
 
 def timeline(state: str, events: list[Event]) -> tuple[list[Stage], str]:

@@ -107,7 +107,8 @@ def parts(client: TestClient, name: str = "Review verdicts") -> list[str]:
 def test_what_is_opened(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     review(repo, 1)
     checks(repo, 1)
-    for name in ("round-1/diff.patch", "round-1/result.json", "worktree/round-2/code.json", "spec.md"):
+    checks(repo, 2)
+    for name in ("round-1/diff.patch", "round-2/diff.patch", "round-1/result.json", "worktree/round-2/code.json", "spec.md"):
         write(repo, f"{TASK}/{name}", "x")
     folders: dict[int, str] = {}
     opened, listed = set(), []
@@ -134,7 +135,9 @@ def test_what_is_opened(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     reader.watch(str(repo))
     read_board([Repo(1, "x", str(repo))])
     monkeypatch.undo()
-    names = [".factory", TASK, path(1), path(1, "code"), path(1, "checks")]
+    # F10: only the newest diff.patch
+    names = [".factory", TASK, path(1), path(1, "code"), path(1, "checks"), path(2),
+             path(2, "checks"), f"{path(2)}/diff.patch"]  # fmt: skip
     assert during == {f"{repo}/{name}" for name in names}
     assert lists == [f"{repo}/{TASK}"]
     assert f"{repo}/{TASK}/spec.md" in opened and not any("round-" in name for name in opened)
@@ -328,7 +331,7 @@ def test_round_folders_of_another_kind(
         write(tmp_path, "real/code.json", json.dumps(VERDICT))
         folder.symlink_to(tmp_path / ("real" if kind == "link" else "nothing"))
     problem = Problem(path(2), reason)
-    assert rounds(repo).rounds[0] == Round(2, dict.fromkeys(NAMES, problem), problem)
+    assert rounds(repo).rounds[0] == Round(2, dict.fromkeys(NAMES, problem), problem, problem)
     why = f"{path(2)} {WHY[problem.reason]}"
     assert parts(client) == [*(f"{name} cannot be read {why}" for name in NAMES), "Round 1: 1 finding"]
     assert parts(client, "Checks")[0].startswith(f"Round 2 {why}")
@@ -384,7 +387,7 @@ def test_no_verdicts(client: TestClient, repo: Path) -> None:
     found = page(client)
     assert '<h2 class="ph">Review verdicts · round 3</h2>' in found
     assert "not required" not in found and "not run" not in found
-    assert re.findall("<h2[^>]*>([^<]*)", found) == ["Activity", "Review verdicts · round 3", "Checks"]
+    assert re.findall("<h2[^>]*>([^<]*)", found) == ["Activity", "Review verdicts · round 3", "Diff", "Checks"]
 
 
 def test_the_newest_verdict_of_each_reviewer(client: TestClient, repo: Path) -> None:

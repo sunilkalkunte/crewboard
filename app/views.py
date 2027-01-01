@@ -31,6 +31,7 @@ WHY: dict[Reason, str] = {
     "too_large": "This file is too large.",
     "empty": "This file is empty.",
     "invalid": "This file does not hold a valid JSON object.",
+    "not_diff": "Crewboard cannot read this file as a Git diff.",
     "unsupported_version": "This file uses a format version that Crewboard does not support.",
     "unexpected": "This file has unexpected content.",
 }

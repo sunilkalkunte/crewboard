@@ -14,6 +14,9 @@
 <p class="part">Older round folders that were not read: {{ reviews.skipped }}. Only the newest are read.</p>
 {% endif %}
 {% endmacro %}
+{% macro noted(note, line) %}
+<p class="note"><strong>{{ note.reviewer }}:</strong> {% if line %}line {{ line }} · {% endif %}{{ "blocking" if note.finding.severity == "blocking" else "not blocking" }} · {{ note.finding.message }}</p>
+{% endmacro %}
 {% block main %}
 <div id="task">
 <p class="state" id="stale" hidden>This task can no longer be read. What is shown may be out of date.</p>
@@ -56,6 +59,7 @@
 </section>
 {% endif %}
 {% set reviews = task.reviews %}
+<div class="pair">
 <section class="card rounds" aria-label="Review verdicts">
   <h2 class="ph">Review verdicts{% if reviews.round %} · round {{ reviews.round }}{% endif %}</h2>
   {{ unread(reviews) }}
@@ -68,7 +72,8 @@
     {% if one.findings %}
     <ul class="plain">
       {% for finding in one.findings %}
-      <li><span class="mono">{{ finding.file }}{% if finding.line %}:{{ finding.line }}{% endif %} · {{ "blocking" if finding.severity == "blocking" else "not blocking" }}</span> <span>{{ finding.message }}</span></li>
+      {% set target = one.links.get(finding.file) if one.links %}
+      <li><span class="mono">{% if target %}<a id="finding-{{ one.name }}-{{ loop.index }}" href="#file-{{ target }}">{% endif %}{{ finding.file }}{% if finding.line %}:{{ finding.line }}{% endif %}{% if target %}</a>{% endif %} · {{ "blocking" if finding.severity == "blocking" else "not blocking" }}</span> <span>{{ finding.message }}</span></li>
       {% endfor %}
     </ul>
     {% endif %}
@@ -78,6 +83,48 @@
   <div class="part quiet"><p>{{ one.text }}</p>{% for problem in one.problems %}{{ refused(problem) }}{% endfor %}</div>
   {% endfor %}
 </section>
+{% set diff = reviews.diff %}
+<section class="card rounds" aria-label="Diff" id="diff">
+  <h2 class="ph">Diff{% if diff.round %} · round {{ diff.round }}, commit {{ diff.commit[:7] or "unknown" }}{% endif %}</h2>
+  {{ unread(reviews) }}
+  {% if diff.problem %}
+  <div class="part">{{ refused(diff.problem) }}</div>
+  {% elif diff.files %}
+  <div class="part files" role="group" aria-label="Changed files">
+    {% for id, file, _, _ in diff.files %}
+    <button type="button" class="btn mono" id="file-{{ id }}" aria-controls="diff-{{ id }}" aria-pressed="{{ "true" if loop.first else "false" }}">{{ file.path }}{% if file.was %} ({{ file.kind }} from {{ file.was }}){% elif file.kind %} ({{ file.kind }}){% endif %}</button>
+    {% endfor %}
+  </div>
+  {% for id, file, notes, inline in diff.files %}
+  <div class="file" id="diff-{{ id }}"{% if not loop.first %} hidden{% endif %}>
+    {% if notes %}
+    <div class="part">{% for note in notes %}{{ noted(note, note.finding.line) }}{% endfor %}</div>
+    {% endif %}
+    {% if file.binary %}
+    <p class="part"><span><span class="mono">{{ file.path }}</span>: binary</span></p>
+    {% elif file.lines is none %}
+    <p class="part"><span><span class="mono">{{ file.path }}</span>: {{ file.added }} added, {{ file.removed }} removed. This file has too many lines to show.</span></p>
+    {% elif not file.lines %}
+    <p class="part">No lines changed.</p>
+    {% else %}
+    <div class="lines" id="lines-{{ id }}" role="region" aria-label="Lines of {{ file.path }}" tabindex="0"><div>
+      {%- for line in file.lines %}
+      {% if line.sign in "@\\" %}<div class="mono aside">{{ line.text }}</div>
+      {%- else %}<div class="mono{{ {"+": " ok", "-": " bad"}.get(line.sign, "") }}"><span>{{ line.old or "" }}</span><span>{{ line.new or "" }}</span><span>{{ {"+": "+", "-": "−"}.get(line.sign, "") }}</span><span>{{ line.text | e | replace("\r", "&#13;" | safe) }}</span></div>
+      {%- for note in inline.get(line.new, ()) %}{{ noted(note, 0) }}{% endfor %}
+      {%- endif %}
+      {%- endfor %}
+    </div></div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% elif diff.round %}
+  <p class="part">This diff changes no files.</p>
+  {% elif not reviews.problem %}
+  <p class="part">No diff is saved for this task.</p>
+  {% endif %}
+</section>
+</div>
 <section class="card rounds" aria-label="Checks">
   <h2 class="ph">Checks</h2>
   {{ unread(reviews) }}

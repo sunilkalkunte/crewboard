@@ -8,4 +8,4 @@ There is no release yet.
 - Light and dark themes.
 - Add, remove and check repositories.
 - A Board of tasks across repositories, updated live.
-- Task detail with stages, agent activity, review verdicts and check results.
+- Task detail with stages, agent activity, review verdicts, the diff and check results.
