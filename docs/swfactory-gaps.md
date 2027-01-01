@@ -38,7 +38,7 @@ Nothing here is to be worked around.
 | G17 | The model usage limit and reset time | Header "Limit 62% · resets 14:00" on every screen | none | Unplanned |
 | G18 | A limit on tasks running at once, and minutes per stage | Settings "Limits" | F27 | Unplanned |
 | G19 | "3 rounds are used up" as a recorded reason. `checks.py` reports it as an error and `gate.py` does not add it to `reasons`. A builder's UNSURE is now in `reasons` | Escalated card and panel, Inbox escalation | F12, F16, F26 | **Partly filled** (UNSURE). The rest is unplanned. The round count and verdicts can still be shown |
-| G20 | Whether UX review is "not required" or "not run yet" | Task verdicts "not required: no UI files" | F09 | Unplanned |
+| G20 | Whether UX review is "not required" or "not run yet" | Task verdicts "not required: no UI files" | F09 | Unplanned. Task detail shows "no verdict saved" both when UX review is not required and when it has not run |
 | G21 | Retry a step, view the full log, resume one task at a set time | "Agent failed" and "Rate limit" buttons | F26 | Unplanned |
 | G22 | The options offered for an escalated task (new task, take over, abandon) | Inbox escalation | F20 | Unplanned |
 | G23 | Whether a spec change after approval altered its content or only the status line. Both write `spec_written` with no result | Audit | F13 | Unplanned |

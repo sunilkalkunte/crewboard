@@ -123,3 +123,17 @@ th{font-size:12px;color:var(--mut);font-weight:600}
 .activity h3{display:flex;gap:8px;align-items:center;font-size:13px}
 .activity li{display:flex;flex-wrap:wrap;gap:0 8px}
 .card>.quiet{padding:10px 12px;border-top:1px solid var(--ln)}
+
+.rounds{overflow-wrap:anywhere}
+.rounds .part{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.rounds .part+.part{border-top:1px solid var(--ln)}
+.rounds h3{font-size:13px;min-width:0}
+.rounds .line{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px}
+.rounds .line>*{min-width:0}
+.rounds ul{display:flex;flex-direction:column;gap:8px}
+.rounds li{display:flex;flex-direction:column;gap:2px}
+.rounds li>.mono,.check>.mono{color:var(--mut)}
+.check{display:flex;flex-direction:column;gap:4px}
+.summary,.check pre{white-space:pre-wrap}
+.check summary{width:fit-content;min-height:24px;line-height:24px;color:var(--ac);cursor:pointer}
+.check pre{margin:4px 0 0;padding:8px 10px;background:var(--sf2);border-radius:6px}

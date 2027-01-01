@@ -1,10 +1,22 @@
 """Turns one task's status and events into what Task detail shows."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import NamedTuple
 
 from app import reader
-from app.reader import Event, EventLog, Problem, Status
+from app.reader import (
+    REVIEWERS,
+    Event,
+    EventLog,
+    Finding,
+    Problem,
+    Result,
+    Results,
+    Review,
+    Round,
+    Status,
+)
 from app.store import Repo
 from app.views import STATES, Unread, explained, shown_age, shown_round
 
@@ -36,6 +48,9 @@ Chip = tuple[str, str]  # word, kind
 DONE, FAILED, NOW = ("Done", "ok"), ("Checks failed", "bad"), ("Now", "work")
 WAITING, NEXT, LATER = ("Waiting on you", "need"), ("Next", "idle"), ("Later", "idle")
 UNRECORDED = ("Not recorded", "idle")
+VERDICTS = {"pass": "ok", "changes": "bad", "escalate": "need"}
+UNSAVED, UNREADABLE = ("no verdict saved", "idle"), ("cannot be read", "idle")
+COLOURS = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")  # and the other codes of this form
 # state: the current stage, counted from the start or the end, and its chip. NEXT: none is current.
 CURRENT: dict[str, tuple[int, Chip]] = {
     "awaiting_approval": (0, WAITING),
@@ -69,6 +84,41 @@ class Entry(NamedTuple):
     noticed: bool  # the time of a hand merge is when swfactory noticed it
 
 
+class Reviewer(NamedTuple):
+    """A reviewer's newest verdict. The summary and findings are untrusted text."""
+
+    name: str
+    chip: Chip
+    source: str = ""  # its round and commit, if that is not the current commit
+    summary: str = ""
+    findings: tuple[Finding, ...] = ()
+    problem: Unread | None = None
+
+
+class Earlier(NamedTuple):
+    text: str
+    problems: list[Unread]
+
+
+class Checked(NamedTuple):
+    """The checks of a round. Their text is untrusted, and the output can hold secrets."""
+
+    round: int
+    commit: str
+    current: bool
+    results: list[Result]
+    problem: Unread | None
+
+
+class Reviews(NamedTuple):
+    round: int | None  # the highest one read
+    skipped: int
+    problem: Unread | None  # why the task folder cannot be listed
+    reviewers: list[Reviewer]
+    earlier: list[Earlier]
+    checks: list[Checked]
+
+
 class Detail(NamedTuple):
     id: str
     repo: Repo
@@ -82,6 +132,7 @@ class Detail(NamedTuple):
     roles: list[tuple[str, str, list[Entry]]]
     log: EventLog | None
     problem: Unread | None  # why the event log cannot be used
+    reviews: Reviews
 
 
 def detail(repo: Repo, task_id: str) -> Detail | None:
@@ -98,6 +149,49 @@ def detail(repo: Repo, task_id: str) -> Detail | None:
         shown_round(task.status.round), start, stages, activity(events),
         log if isinstance(log, EventLog) else None,
         explained(repo, task_id, log) if isinstance(log, Problem) else None,
+        reviews(repo, task_id, task.status.commit),
+    )  # fmt: skip
+
+
+def reviews(repo: Repo, task_id: str, commit: str | None) -> Reviews:
+    """What the "Review verdicts" and "Checks" panels show."""
+    found = reader.task_rounds(repo.path, task_id)
+    if isinstance(found, Problem):
+        unread = [Reviewer(name, UNREADABLE) for name in REVIEWERS]
+        return Reviews(None, 0, explained(repo, task_id, found), unread, [], [])
+
+    def reviewer(name: str) -> Reviewer:
+        for number, saved, _ in found.rounds:
+            one = saved[name]
+            if isinstance(one, Problem):
+                return Reviewer(name, UNREADABLE, problem=explained(repo, task_id, one))
+            if isinstance(one, Review):
+                current = commit and one.sha == commit
+                source = "" if current else f"From round {number}, commit {one.sha[:7]}"
+                chip = (one.verdict, VERDICTS[one.verdict])
+                return Reviewer(name, chip, source, one.summary, tuple(one.findings))
+        return Reviewer(name, UNSAVED)
+
+    def earlier(one: Round) -> Earlier:
+        saved = [each for each in one.reviews.values() if isinstance(each, Review)]
+        # A folder that cannot be read is the same problem for each reviewer.
+        problems = dict.fromkeys(e for e in one.reviews.values() if isinstance(e, Problem))
+        count = sum(len(each.findings) for each in saved)
+        text = f"{count} finding{'' if count == 1 else 's'}" if saved or problems else UNSAVED[0]
+        note = ", not counting what cannot be read" if problems else ""
+        shown = [explained(repo, task_id, problem) for problem in problems]
+        return Earlier(f"Round {one.number}: {text}{note}", shown)
+
+    def checked(number: int, checks: Results | Problem) -> Checked:
+        if isinstance(checks, Problem):
+            return Checked(number, "", False, [], explained(repo, task_id, checks))
+        results = [one._replace(output=COLOURS.sub("", one.output)) for one in checks.results]
+        return Checked(number, checks.sha[:7], bool(commit) and checks.sha == commit, results, None)
+
+    return Reviews(
+        found.rounds[0].number if found.rounds else None, found.skipped, None,
+        list(map(reviewer, REVIEWERS)), list(map(earlier, found.rounds[1:])),
+        [checked(one.number, one.checks) for one in found.rounds if one.checks != "missing"],
     )  # fmt: skip
 
 

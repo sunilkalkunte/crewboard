@@ -505,7 +505,7 @@ def test_repeated_verdicts(client: TestClient, repo: Path) -> None:
 
 def test_no_invented_activity(client: TestClient, repo: Path) -> None:
     found = show(client, repo, "building", *TWO_ROUNDS[:3])
-    panel = found.split('aria-label="Activity"')[1]
+    panel = found.split('aria-label="Activity"')[1].split('aria-label="Review verdicts"')[0]
     assert "The builder records no events of its own." in panel
     assert 'class="chip' not in panel and "Builder" not in panel
 
@@ -530,7 +530,8 @@ def test_a_refused_event_log(client: TestClient, repo: Path, kind: str) -> None:
     shown = text(f"</header>{found}")
     assert EVENTS in shown and reasons.get(kind, WHY["not_file"]) in shown
     assert "Title In review" in shown and UNKNOWN in shown
-    assert "stages" not in found.replace("Stages and activity", "") and "<h2" not in found
+    assert "stages" not in found.replace("Stages and activity", "")
+    assert re.findall("<h2[^>]*>(.*?)</h2>", found) == ["Review verdicts", "Checks"]
     assert NONE not in found
 
 
