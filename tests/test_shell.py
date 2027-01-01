@@ -35,7 +35,7 @@ def client() -> Iterator[TestClient]:
 
 
 def rules(css: str) -> dict[str, dict[str, str]]:
-    """Selector -> declarations, with the design's .cb wrapper, quote style taken out."""
+    """Selector -> declarations, with the design's .cb wrapper and quote style taken out."""
     found: dict[str, dict[str, str]] = {}
     for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css.replace("'", '"').replace("/* v2 soft surface style */", "")):
         pairs = dict(pair.split(":", 1) for pair in body.split(";") if pair)
