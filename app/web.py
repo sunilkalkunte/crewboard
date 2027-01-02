@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from app.access import SIGN_IN, Access, Guard, same
-from app.audit import audit
+from app.audit import audit, export
 from app.detail import detail
 from app.live import Live
 from app.reader import check
@@ -38,6 +38,10 @@ BOARD = "/"
 INBOX = "/inbox"
 AUDIT = "/audit"
 PROJECTS = "/projects"
+NOT_EXPORTED = (
+    "Nothing was exported, because a filter was not recognised. "
+    "Open Audit and choose the filters again."
+)
 
 
 def create_app(
@@ -109,6 +113,16 @@ def create_app(
             audit, store.repos(), store.actions(), request.query_params
         )
         return await page(request, "audit.html", AUDIT, audit=found)
+
+    @app.get(f"{AUDIT}/export")
+    async def audit_export(request: Request) -> Response:
+        found = await run_in_threadpool(
+            export, store.repos(), store.actions(), request.query_params
+        )
+        if found is None:
+            raise HTTPException(400, NOT_EXPORTED)
+        headers = {"Content-Disposition": 'attachment; filename="crewboard-audit.csv"'}
+        return Response(found, media_type="text/csv", headers=headers)
 
     @app.get("/live")
     async def live(request: Request) -> Response:

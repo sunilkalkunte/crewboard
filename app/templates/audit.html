@@ -24,11 +24,12 @@
   </div>
   <button class="btn primary">Apply</button>
   <a class="btn" href="/audit">Clear filters</a>
+  <a class="btn primary" href="/audit/export{% if audit.chosen %}?{{ audit.chosen | urlencode }}{% endif %}">Export CSV</a>
 </form>
 {% if audit.unknown %}
 <p class="state needed">A filter in the address was not recognised and is not applied.</p>
 {% endif %}
-<p role="status" class="quiet">{{ audit.matching }} of {{ audit.total }} event{{ "" if audit.total == 1 else "s" }} · read {{ audit.read }} · newest first{% if audit.matching > audit.rows | length %}. Only the newest {{ audit.rows | length }} matching events are shown.{% endif %}</p>
+<p role="status" class="quiet">{{ audit.records | length }} of {{ audit.total }} event{{ "" if audit.total == 1 else "s" }} · read {{ audit.read }} · newest first{% if audit.records | length > audit.rows | length %}. Only the newest {{ audit.rows | length }} matching events are shown.{% endif %}</p>
 {% if audit.unread %}
 <section class="card unread" aria-labelledby="unread">
   <h2 class="ph" id="unread">Could not be read</h2>

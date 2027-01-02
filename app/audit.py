@@ -13,6 +13,8 @@ from app.store import Action, Repo
 from app.views import Unread, explained
 
 LIMIT = 500  # rows shown, the newest
+HEADER = "time,event,task,repo,who,who_type,model,commit,result"
+FORMULA = ("=", "+", "-", "@", "\t", "\r", "\n")  # what a spreadsheet may run starts with one
 AGENTS = ("spec-writer", *REVIEWERS)
 SYSTEM = ("session", "checks", "gate", "publish")
 ACTIONS = {"add_repo": "Added repository", "remove_repo": "Removed repository"}
@@ -56,8 +58,8 @@ class Audit(NamedTuple):
     people: dict[str, dict[str, str]]  # by group
     chosen: dict[str, str]
     unknown: bool  # the address has a filter value that is not a choice
-    rows: list[Row]
-    matching: int
+    records: list[Record]  # every one that matches
+    rows: list[Row]  # the newest of them
     total: int
     unread: list[tuple[str, Unread]]  # with the label of the repo
     partial: list[tuple[str, EventLog]]  # the logs with lines that are not used
@@ -118,8 +120,8 @@ def audit(repos: list[Repo], actions: list[Action], wanted: Mapping[str, str]) -
     ]  # fmt: skip
     return Audit(
         read, choices["repo"], tasks, people, chosen, chosen != given,
-        [row(record, labels[record.repo.id], chosen) for record in found[:LIMIT]],
-        len(found), len(records), unread, partial,
+        found, [row(record, labels[record.repo.id], chosen) for record in found[:LIMIT]],
+        len(records), unread, partial,
     )  # fmt: skip
 
 
@@ -160,3 +162,30 @@ def row(record: Record, repo: str, chosen: dict[str, str]) -> Row:
         time, label, noticed, one.task, link, repo, who, kind, one.model or "",
         (one.commit or "")[:7], result, KINDS.get(result, "idle"),
     )  # fmt: skip
+
+
+def export(repos: list[Repo], actions: list[Action], wanted: Mapping[str, str]) -> bytes | None:
+    """Every matching record as CSV. None: a filter is not recognised. Not for the event loop."""
+    found = audit(repos, actions, wanted)
+    if found.unknown:
+        return None
+    lines = [line(record, found.repos[str(record.repo.id)]) for record in found.records]
+    # With a byte order mark, without which Excel does not read UTF-8.
+    return "".join(f"{one}\r\n" for one in (HEADER, *lines)).encode("utf-8-sig")
+
+
+def line(record: Record, repo: str) -> str:
+    shown = row(record, repo, {})
+    time = record.when.isoformat() if record.when else shown.time
+    event = shown.event + (" (time is when swfactory noticed it)" if shown.noticed else "")
+    commit = record.source.commit if isinstance(record.source, Event) else ""
+    values = (
+        time, event, shown.task, repo, shown.who, shown.type, shown.model, commit or "", shown.result,
+    )  # fmt: skip
+    return ",".join(map(quoted, values))
+
+
+def quoted(value: str) -> str:
+    """A CSV field that a spreadsheet does not run as a formula."""
+    safe = f"'{value}" if value.startswith(FORMULA) else value
+    return '"' + safe.replace('"', '""') + '"'
