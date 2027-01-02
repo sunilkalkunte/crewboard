@@ -34,6 +34,7 @@ Any added line in `requirements.txt` or `pyproject.toml` sends a change to you. 
 | Q17 | F13, F14 | On Audit and in its export the merge time replaces the recorded time and sets the order, for auto-merges and hand merges. Without `merged_at` the row keeps its recorded time and says "Merge time: Data missing". Task detail keeps the recorded time |
 | Q18 | F13, F16 | `outcome` events are listed on Audit and Task detail as "Outcome". Using them in Metrics stays with F16 |
 | Q19 | F05 | A `merged_at` that is not text refuses its line. Text that is not a usable time counts as missing |
+| Q20 | F13, F15 | In `docs/swfactory-gaps.md` only the merge time in G1 and G11 was re-checked against swfactory 0.7.0, and its "Checked against" line says so |
 
 ## Release 1: watch and audit
 
