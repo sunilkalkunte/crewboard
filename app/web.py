@@ -20,6 +20,7 @@ from app.access import SIGN_IN, Access, Guard, same
 from app.audit import audit, export
 from app.detail import detail
 from app.live import Live
+from app.metrics import RANGES, metrics
 from app.reader import check
 from app.spec import view
 from app.store import Refused, Repo, Store
@@ -37,6 +38,7 @@ SCREENS = {
 BOARD = "/"
 INBOX = "/inbox"
 AUDIT = "/audit"
+METRICS = "/metrics"
 PROJECTS = "/projects"
 NOT_EXPORTED = (
     "Nothing was exported, because a filter was not recognised. "
@@ -86,13 +88,6 @@ def create_app(
         # In another thread, because it reads files, and because a task or a spec can be long.
         return await run_in_threadpool(shown)
 
-    async def not_built(request: Request) -> Response:
-        return await page(request, "not_built.html", request.scope["path"])
-
-    for path in SCREENS:
-        if path not in (BOARD, INBOX, AUDIT, PROJECTS):
-            app.get(path)(not_built)
-
     @app.get(BOARD)
     async def board_page(request: Request) -> Response:
         return await page(request, "board.html", BOARD)
@@ -123,6 +118,11 @@ def create_app(
             raise HTTPException(400, NOT_EXPORTED)
         headers = {"Content-Disposition": 'attachment; filename="crewboard-audit.csv"'}
         return Response(found, media_type="text/csv", headers=headers)
+
+    @app.get(METRICS)
+    async def metrics_page(request: Request) -> Response:
+        found = await run_in_threadpool(metrics, store.repos(), request.query_params)
+        return await page(request, "metrics.html", METRICS, metrics=found, ranges=RANGES)
 
     @app.get("/live")
     async def live(request: Request) -> Response:

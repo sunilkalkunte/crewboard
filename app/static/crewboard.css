@@ -189,6 +189,27 @@ h2.ph{padding:12px 14px 10px}
 .history .chip{white-space:normal}
 .history p{padding:24px;text-align:center}
 
+.intro{flex:1 1 320px;min-width:0}
+.ranges{display:flex;flex-wrap:wrap;gap:4px}
+.ranges .btn[aria-current]{background:var(--sf2);box-shadow:var(--press)}
+.updated{display:flex;flex-wrap:wrap;gap:6px 20px}
+.updated>*{min-width:0}
+.few{padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.few>:last-child{flex:1 1 240px}
+.none-yet{padding:40px;display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center}
+.none-yet h2{font-size:15px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:12px}
+.metric{padding:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.metric .value{font-size:30px;font-weight:700;line-height:1.1}
+.metric .definition{margin-top:auto;padding:8px 0 0;align-self:stretch}
+.counted-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--ln)}
+.counted-head h2{flex:1 1 240px}
+.counted{overflow-x:auto;border-radius:0 0 17px 17px}
+.counted:focus-visible{outline-offset:-2px}
+.counted table{min-width:900px}
+.counted td{overflow-wrap:anywhere}
+.counted tr:last-child td{border-bottom:0}
+
 .spec-main,.spec-side{display:flex;flex-direction:column;gap:12px}
 .pair>.spec-main{flex:999 1 620px}
 .pair>.spec-side{flex:1 1 300px}

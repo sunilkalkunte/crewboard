@@ -20,7 +20,7 @@ approve, stop or merge anything.
 | Spec approval | The spec view is built: the whole spec with its risk. Approving is not built |
 | Inbox | A read-only list of the tasks that need a human, with the recorded reasons. Answering is not built |
 | Audit | Built: swfactory's events and Crewboard's own actions, with filters and CSV export |
-| Metrics | Not built. The page says so |
+| Metrics | First-round pass rate, as a count, for one repository, with the tasks counted. Lead time shows "Data missing". The other measures are not built |
 | Merge review, New task, Settings | Not built |
 
 Approving, starting, stopping and merging also need a control interface in swfactory that does not

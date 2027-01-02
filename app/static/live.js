@@ -7,6 +7,7 @@ const [chip, age, back, main, inbox, badge] = [
   "live", "age", "back", "main", "to-inbox", "inbox-count",
 ].map((id) => document.getElementById(id));
 const area = document.querySelector("#board, #inbox, #task, #spec"); // what is replaced
+const outdated = document.getElementById("outdated"); // only on Metrics
 const banner = document.createElement("div");
 banner.className = "lost";
 banner.setAttribute("role", "alert");
@@ -98,6 +99,7 @@ function lose() {
   retry.addEventListener("click", connect);
   banner.replaceChildren(title, text, retry);
   main.before(banner);
+  if (outdated) outdated.hidden = false;
   back.textContent = "";
   buttons.forEach((button) => { button.disabled = true; });
   showChip("bad", "Connection lost");
@@ -109,6 +111,7 @@ function restore() {
   lost = false;
   if (banner.contains(document.activeElement)) main.focus({ preventScroll: true });
   banner.remove();
+  if (outdated) outdated.hidden = true;
   back.textContent = "Connected to Crewboard again.";
   buttons.forEach((button) => { button.disabled = false; });
 }
