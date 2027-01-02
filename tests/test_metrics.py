@@ -353,8 +353,11 @@ def test_the_cards(client: TestClient, repo: Path) -> None:
     ) in found[FIRST]
     assert "Shown as a count, with no change from the previous period." in found[FIRST]
     assert words(found[LEAD]) == (
-        "Lead time No data Data missing swfactory does not record the time of a hand merge. "
-        "No change shown: data is missing. Time from approving the spec to merging."
+        "Lead time No data Data missing No merged task in this period. "
+        "Shown with no change from the previous period. Time from approving the spec to merging. "
+        "How this is calculated: each task's time starts at the latest approval of its spec at or "
+        "before the merge, and ends at the merge time that GitHub reported. Lead time is the median "
+        "of these times: the middle value, or the mean of the middle two."
     )
     assert '<span class="chip idle">Data missing</span>' in found[LEAD] and not links(found[LEAD])
     assert "%" not in page
@@ -414,7 +417,10 @@ def test_too_few_tasks(client: TestClient, repo: Path) -> None:
         log(repo, *many(number))
         page = everything(client)
         assert '<span class="chip idle">Too few tasks</span>' in page
-        few = f"Only {shown} in this period. Shown as counts, with no change from the previous period."
+        few = (
+            f"Only {shown} in this period. Rates are shown as counts, "
+            "with no change from the previous period."
+        )
         assert few in page
     log(repo, *many(10))
     assert "Too few" not in everything(client)
@@ -571,7 +577,7 @@ def test_the_table_scrolls_in_its_own_area(client: TestClient, repo: Path) -> No
 
 def test_the_readme() -> None:
     row = (
-        '| Metrics | First-round pass rate, as a count, for one repository, with the tasks counted. '
-        'Lead time shows "Data missing". The other measures are not built |'
+        "| Metrics | Lead time, as a median, and first-round pass rate, as a count, for one repository, "
+        "with the tasks counted. The other measures are not built |"
     )
     assert row in (ROOT / "README.md").read_text()

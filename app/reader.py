@@ -135,6 +135,7 @@ class Event(NamedTuple):
     commit: str | None
     action: str
     result: str
+    merged_at: str | None = None  # only some merge events have it
 
 
 class EventLog(NamedTuple):
@@ -599,7 +600,8 @@ def events(factory: int) -> EventLog | Missing | Problem:
     for line in lines:
         if line.strip(b" \t\r"):
             try:
-                kept.append(Event(**pick(parse(line), EVENT)))
+                found = parse(line)
+                kept.append(Event(**pick(found, MERGED if "merged_at" in found else EVENT)))
             except Broken as error:
                 skipped[error.reason] += 1
     return EventLog(
@@ -887,10 +889,11 @@ EVENT: dict[str, Rule] = {
     "commit": or_null(is_text),
     "action": one_of(
         "spec_written", "approval", "build_started", "checks_started", "checks_finished",
-        "verdict", "gate", "pull_request", "ci", "merge",
+        "verdict", "gate", "pull_request", "ci", "merge", "outcome",
     ),
     "result": is_text,
 }  # fmt: skip
+MERGED = EVENT | {"merged_at": is_text}
 FINDING: dict[str, Rule] = {
     "severity": one_of("blocking", "advisory"),
     "file": is_text,

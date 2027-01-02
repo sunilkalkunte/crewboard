@@ -254,8 +254,8 @@ def test_the_text_of_the_page(client: TestClient, repo: Path) -> None:
         one(0, "session", "spec_written"))  # fmt: skip
     found = own(exported(client))
     assert [(row["event"], row["who"], row["who_type"]) for row in found] == [
-        ("Merge (time is when swfactory noticed it)", "person", "terminal"),
-        ("Merge", "Publish", "system"), ("Merge", "person", "terminal"),
+        ("Merge (time is when swfactory noticed it) (merge time: Data missing)", "person", "terminal"),
+        ("Merge (merge time: Data missing)", "Publish", "system"), ("Merge", "person", "terminal"),
         ("Spec file changed (by session)", "Session", "system"),
     ]  # fmt: skip
     remove(client, 1)

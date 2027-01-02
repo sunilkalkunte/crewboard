@@ -61,17 +61,38 @@
 {% if not metrics.tasks %}
 <p class="nothing">No finished tasks in this period{{ limit }}.</p>
 {% elif metrics.few %}
-<p class="card few"><span class="chip idle">Too few tasks</span> <span>Only {{ number(metrics.tasks | length, "finished task") }} in this period. Shown as counts, with no change from the previous period.</span></p>
+<p class="card few"><span class="chip idle">Too few tasks</span> <span>Only {{ number(metrics.tasks | length, "finished task") }} in this period. Rates are shown as counts, with no change from the previous period.</span></p>
 {% endif %}
 {% set left = metrics.tasks | length - metrics.counted %}
 <div class="metrics">
   <section class="card metric">
     <h2>Lead time</h2>
+    {% set leads = metrics.leads | length %}
+    {% if leads %}
+    <p class="value">{{ metrics.median }}</p>
+    <p>Median of {{ number(leads, "merged task") }}</p>
+    {% else %}
     <p class="value">No data</p>
     <span class="chip idle">Data missing</span>
-    <p><strong>swfactory does not record the time of a hand merge.</strong></p>
-    <p>No change shown: data is missing.</p>
-    <p class="quiet definition">Time from approving the spec to merging.</p>
+    {% if not metrics.merged %}
+    <p>No merged task in this period.</p>
+    {% endif %}
+    {% endif %}
+    {% if metrics.untimed %}
+    <p>Data missing, left out: {{ metrics.untimed }}.</p>
+    {% endif %}
+    {% if metrics.unapproved %}
+    <p>No approval time recorded, left out: {{ metrics.unapproved }}.</p>
+    {% endif %}
+    <p>Shown with no change from the previous period.</p>
+    <div class="quiet definition">
+      <p>Time from approving the spec to merging.</p>
+      <p>How this is calculated: each task's time starts at the latest approval of its spec at or before the merge, and ends at the merge time that GitHub reported. Lead time is the median of these times: the middle value, or the mean of the middle two.</p>
+    </div>
+    {% if leads %}
+    {% set button = "See the " ~ number(leads, "task") ~ " counted" %}
+    <a class="btn" href="{{ address ~ metrics.range }}&amp;list=lead#counted" aria-label="{{ button }} for lead time">{{ button }}</a>
+    {% endif %}
   </section>
   <section class="card metric">
     <h2>First-round pass rate</h2>
@@ -87,27 +108,39 @@
     <p>Shown as a count, with no change from the previous period.</p>
     <p class="quiet definition">Tasks that passed in round 1: local checks passed and no reviewer asked for changes. A reviewer escalating does not count against a round. A task has at most 3 rounds.</p>
     {% if metrics.tasks %}
-    <a class="btn" href="{{ address ~ metrics.range }}&amp;list=open#counted">{% if metrics.counted %}See the {{ number(metrics.counted, "task") }} counted{% else %}See the tasks left out{% endif %}</a>
+    {% set button = "See the " ~ number(metrics.counted, "task") ~ " counted" if metrics.counted else "See the tasks left out" %}
+    <a class="btn" href="{{ address ~ metrics.range }}&amp;list=open#counted" aria-label="{{ button }} for the first-round pass rate">{{ button }}</a>
     {% endif %}
   </section>
 </div>
 {% if metrics.open %}
+{% set lead = metrics.open == "lead" %}
+{% if lead %}{% set left = metrics.merged | length - metrics.leads | length %}{% endif %}
 <section class="card" id="counted" aria-labelledby="counted-title">
   <div class="counted-head">
-    <h2 id="counted-title">First-round pass rate: {{ number(metrics.counted, "task") }} counted{% if left %}, {{ left }} left out{% endif %}</h2>
+    <h2 id="counted-title">{{ "Lead time" if lead else "First-round pass rate" }}: {{ number(metrics.leads | length if lead else metrics.counted, "task") }} counted{% if left %}, {{ left }} left out{% endif %}</h2>
     <a class="btn" href="{{ address ~ metrics.range }}">Close list</a>
   </div>
+  {% if lead %}
+  <p class="counted-note">Lead time runs from Approved to Merged. Finished is the time of the latest gate result: it decides which period a task is in, and is not where its lead time ends.</p>
+  {% endif %}
   <div class="counted" role="region" aria-label="Tasks counted" tabindex="0">
-    <table>
-      <thead><tr><th scope="col">Task</th><th scope="col">Title</th><th scope="col">Finished</th><th scope="col">Outcome</th><th scope="col">Rounds</th></tr></thead>
+    <table{% if lead %} class="wide"{% endif %}>
+      <thead><tr><th scope="col">Task</th><th scope="col">Title</th><th scope="col">Finished</th><th scope="col">Outcome</th>{% if lead %}<th scope="col">Approved</th><th scope="col">Merged</th><th scope="col">Lead time</th>{% else %}<th scope="col">Rounds</th>{% endif %}</tr></thead>
       <tbody>
-        {% for task in metrics.tasks %}
+        {% for task in (metrics.leads if lead else metrics.tasks) %}
         <tr>
           <td class="mono">{{ task.id }}</td>
           <td>{{ task.title }}</td>
           <td>{{ task.time }}</td>
           <td>{{ "Merged" if task.merged else "No merge recorded" }}</td>
+          {% if lead %}
+          <td class="moment">{{ task.approved }}</td>
+          <td class="moment">{{ task.reached }}</td>
+          <td class="moment">{{ task.hours }}</td>
+          {% else %}
           <td>{% if not task.rounds %}not recorded, left out{% elif task.passed %}passed in round {{ task.rounds }}{% else %}did not pass in {{ number(task.rounds, "round") }}{% endif %}</td>
+          {% endif %}
         </tr>
         {% endfor %}
       </tbody>

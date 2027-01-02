@@ -1,6 +1,6 @@
 # What the design needs that swfactory does not provide
 
-Checked against swfactory `cc5b536` (plugin 0.1.0).
+Checked against swfactory `cc5b536` (plugin 0.1.0). Only the merge time in G1 and G11 was re-checked against swfactory 0.7.0.
 
 **Kind:** **(b)** swfactory records it, but Crewboard is not permitted to read it. **(c)** it is not recorded anywhere, or no way to do it exists.
 
@@ -21,7 +21,7 @@ Nothing here is to be worked around.
 
 | Id | Missing | Design that needs it | Features | Plan |
 | --- | --- | --- | --- | --- |
-| G1 | A record of a merge made by a person, of a stopped task or of an abandoned task. Auto-merge writes a `merged` state and a `merge` event. A merge made by hand is recorded in the same way, with the actor `person`, but only when swfactory's `sync.py` runs (by itself or when a build starts), and only if the merged head is the commit the gate decided on. The recorded time is when swfactory noticed the merge, not when it happened. Until then the task stays `needs_human` or `would_merge`. There is no `stopped` state or event, and nothing records an abandoned task | Board Done column, "Merged", "Stopped by you", merged rows in Audit | F06, F08, F13, F15, F16 | **Partly filled** (auto-merge, and hand merges once noticed). Stop is planned (part 2). The merge time stays open (G11) |
+| G1 | A record of a merge made by a person, of a stopped task or of an abandoned task. Auto-merge writes a `merged` state and a `merge` event. A merge made by hand is recorded in the same way, with the actor `person`, but only when swfactory's `sync.py` runs (by itself or when a build starts), and only if the merged head is the commit the gate decided on. The `time` of a `merge` event is still when swfactory recorded it, which for a hand merge is when it noticed the merge. Since swfactory 0.7.0 the event also has `merged_at`, which holds when GitHub says the pull request was merged. It is absent on earlier records and when GitHub gave no time. Until swfactory records the merge, the task stays `needs_human` or `would_merge`. There is no `stopped` state or event, and nothing records an abandoned task | Board Done column, "Merged", "Stopped by you", merged rows in Audit | F06, F08, F13, F15, F16 | **Partly filled** (auto-merge, and hand merges once noticed). Stop is planned (part 2) |
 | G2 | A task before its spec is written | Open column "Queued", New task questions | F06, F21 | Creating a task is planned (part 2). A queued state is unplanned |
 | G5 | Pending questions, their options and recommended answer. The spec writer asks in the session and writes nothing; the builder cannot ask | Inbox, "Question" cards, "Needs you" answer rows | F12, F20 | Answering is planned (part 2). A file that lists open questions is unplanned |
 | G6 | Live agent activity: log lines, current file, last output time, idle or working per agent | Board agent strip, Task live activity, "Agent working" state | F06, F08 | Unplanned |
@@ -29,7 +29,7 @@ Nothing here is to be worked around.
 | G8 | The installed swfactory version, and the control interface version. `version: 1` in the files is the file format only | Settings "installed: 0.1.0", version too old and too new states | F04 | Planned (part 2) |
 | G9 | Files likely to change with the rule each would trigger; which verdicts will be required | Spec approval | F11 | File list planned (part 2). Rules and required verdicts are unplanned |
 | G10 | The gate's conditions, each with pass or fail. Only free-text `reasons` exist, and reading them back into conditions would re-implement the gate | Merge review gate table | F24 | Unplanned |
-| G11 | A `fixes: <task id>` spec field, reverts, the merge time, the agreement answer, a time per stage | Metrics | F15, F16 | Planned (part 4) |
+| G11 | A `fixes: <task id>` spec field, reverts, the agreement answer, a time per stage | Metrics | F15, F16 | Planned (part 4). The merge time is recorded since 0.7.0, as `merged_at` on `merge` events (G1) |
 | G12 | A way to change settings | Settings "Save settings" | F27 | Unplanned |
 | G13 | An agent failing, or a rate limit | "Agent failed", "Rate limit reached" states | F26 | Planned (part 2). Whether a subagent failure can be seen is still to be checked |
 | G14 | Whether a build is still running. A stopped script leaves the last state | Stop button, "Working · 3m 20s", "Quiet for 2m" | F07, F08, F23 | The task lock is planned (part 2) |

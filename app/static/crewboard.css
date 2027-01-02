@@ -202,12 +202,16 @@ h2.ph{padding:12px 14px 10px}
 .metric{padding:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .metric .value{font-size:30px;font-weight:700;line-height:1.1}
 .metric .definition{margin-top:auto;padding:8px 0 0;align-self:stretch}
+.metric .definition p+p{margin-top:8px}
 .counted-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--ln)}
 .counted-head h2{flex:1 1 240px}
+.counted-note{padding:10px 12px;border-bottom:1px solid var(--ln)}
 .counted{overflow-x:auto;border-radius:0 0 17px 17px}
 .counted:focus-visible{outline-offset:-2px}
 .counted table{min-width:900px}
+.counted .wide{min-width:1080px}
 .counted td{overflow-wrap:anywhere}
+.counted .moment{white-space:nowrap}
 .counted tr:last-child td{border-bottom:0}
 
 .spec-main,.spec-side{display:flex;flex-direction:column;gap:12px}

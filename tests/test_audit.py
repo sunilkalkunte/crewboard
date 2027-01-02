@@ -194,7 +194,7 @@ def test_event_names(client: TestClient, repo: Path) -> None:
 def test_a_hand_merge_says_when_it_was_noticed(client: TestClient, repo: Path) -> None:
     note = "This is when swfactory noticed the merge."
     log(repo, merge(0, "person"))
-    assert events(show(client))[0][1] == f"Merge {note}"
+    assert events(show(client))[0][1] == f"Merge {note} Merge time: Data missing"
     for other in (merge(0), merge(0, "person", "not merged"), one(0, "person", "approval", "merged")):
         log(repo, other)
         assert note not in show(client)

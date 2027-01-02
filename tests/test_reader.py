@@ -487,7 +487,7 @@ def test_extra_fields_are_ignored(repo: Path) -> None:
 
 
 def test_event_fields(repo: Path) -> None:
-    assert list(LINE) == list(Event._fields)
+    assert [*LINE, "merged_at"] == list(Event._fields)
     accepted: dict[str, list[Any]] = {
         "time": ["", "not a date"],
         "task": ["", "../../x"],
@@ -499,7 +499,7 @@ def test_event_fields(repo: Path) -> None:
         "commit": [None, ""],
         "action": [
             "spec_written", "approval", "build_started", "checks_started", "checks_finished",
-            "verdict", "gate", "pull_request", "ci", "merge",
+            "verdict", "gate", "pull_request", "ci", "merge", "outcome",
         ],
         "result": [""],
     }  # fmt: skip
