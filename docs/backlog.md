@@ -21,13 +21,19 @@ Any added line in `requirements.txt` or `pyproject.toml` sends a change to you. 
 | Q4 | F06 | Release 1 leaves out "+ New task", "Stop", "Approve" and "Merge" |
 | Q5 | F07 | The banner says "Connection to Crewboard lost" |
 | Q6 | F09, F10 | Crewboard may read `round-<n>/diff.patch` and `checks.json` |
-| Q7 | F15 | Metrics shows first-round pass rate and escalation rate, as counts; the other three show "Data missing". A finished task has a `gate` event, dated by the latest one |
+| Q7 | F15 | Metrics shows first-round pass rate and escalation rate, as counts. Lead time is the median from spec approval to merge, and merges without `merged_at` are left out as "Data missing". The other two show "Data missing". A finished task has a `gate` event, dated by the latest one |
 | Q8 | F06 | Four columns as drawn. Done reads "Holds merges swfactory has recorded. A merge made by hand stays in Waiting on you until swfactory records it." |
 | Q9 | F06, F12 | Empty states say "Nothing needs you." and "Nothing is escalated." |
 | Q10 | F03 | Crewboard may check that `.git` exists |
 | Q11 | F15 | A task passes in a round if the round's local checks passed and no reviewer said "changes". "escalate" does not fail a round. A gate result with no recorded round is "Not recorded" and left out of the share |
-| Q12 | F15 | Metrics keeps to counts also now that merges are partly recorded: "n of m" and the count by round, no percentage and no change from before. Lead time shows "Data missing" |
+| Q12 | F15 | Metrics keeps to counts also now that merges are partly recorded: "n of m" and the count by round, no percentage and no change from before. Lead time is the median from spec approval to merge, and merges without `merged_at` are left out as "Data missing" |
 | Q13 | F15 | The empty and "too few" texts of Metrics count finished tasks, not merged ones |
+| Q14 | F15 | A task's lead time starts at the latest usable `approval` at or before `merged_at`. A merged task without one is left out, and the card says how many |
+| Q15 | F15 | The lead time card shows the median in hours and "Median of n merged tasks", also for few tasks, and "No data" only when no task is usable. The period stays that of the latest `gate` event. No change from the previous period and no split into agent time and waiting time |
+| Q16 | F15 | The screen says how lead time is calculated, so that it is not a black box: always visible text on the card, the approval and merge times of each task in its list, and a note that "Finished" sets the period only. Other measures get no new text |
+| Q17 | F13, F14 | On Audit and in its export the merge time replaces the recorded time and sets the order, for auto-merges and hand merges. Without `merged_at` the row keeps its recorded time and says "Merge time: Data missing". Task detail keeps the recorded time |
+| Q18 | F13, F16 | `outcome` events are listed on Audit and Task detail as "Outcome". Using them in Metrics stays with F16 |
+| Q19 | F05 | A `merged_at` that is not text refuses its line. Text that is not a usable time counts as missing |
 
 ## Release 1: watch and audit
 
@@ -201,7 +207,7 @@ Risk: **high**, set in its spec, because it changes the header and the browser s
 
 ### F13 Audit timeline with filters and links from a task
 Screen: Audit.
-Risk: **high**, set in its spec, because it shows and filters people's names and puts a chosen name in the page address, shows more untrusted repo text and takes filter values from the address, touches `app/reader.py`, the main trust boundary, reads Crewboard's own database in a new way, and has a layout and focus that only a person can confirm · Control: no · Blocked by: nothing for what was built. Names for terminal actions wait for G7, and the times of hand merges for G11 · Gate: **likely, reviewer's judgement** (people's names).
+Risk: **high**, set in its spec, because it shows and filters people's names and puts a chosen name in the page address, shows more untrusted repo text and takes filter values from the address, touches `app/reader.py`, the main trust boundary, reads Crewboard's own database in a new way, and has a layout and focus that only a person can confirm · Control: no · Blocked by: nothing for what was built. Names for terminal actions wait for G7 · Gate: **likely, reviewer's judgement** (people's names).
 
 - AC-1: Events from all registered repos and Crewboard's own adds and removes are shown newest first with time, event, task, who, model, commit and result. The newest 500 that match are shown, without paging.
 - AC-2: Filters by repository, task, and person or agent combine over all records. "Apply" puts them in the page address; "Clear filters" resets them. A value that is not recognised is not applied, and the page says so.
@@ -226,13 +232,13 @@ Risk: **high**, set in its spec, because it takes people's names and repo paths 
 
 ### F15 Metrics: lead time and first-round pass rate
 Screen: Metrics; States "no merged tasks", "too few tasks", "data missing", "last updated".
-Risk: **high**, set in its spec, because this repository merges low risk changes on its own, its layout and the lost-connection line can only be confirmed by a person, it shows more untrusted repo text, and it touches the browser script of every signed-in page · Control: no · Blocked by: nothing for what was built. Lead time waits for G11 · Gate: **yes**, "needs human". The checks by a person each give a reason, and the rule "tests or assertions were removed" may fire, because the tests that said Metrics is not built had to change.
+Risk: **high**, set in its spec, because this repository merges low risk changes on its own, its layout and the lost-connection line can only be confirmed by a person, it shows more untrusted repo text, and it touches the browser script of every signed-in page · Control: no · Blocked by: nothing · Gate: **yes**, "needs human". The checks by a person each give a reason, and the rule "tests or assertions were removed" may fire, because the tests that said Metrics is not built had to change.
 
 - AC-1: One repository and a range of 30 days, 90 days or all time can be chosen.
 - AC-2: First-round pass rate shows "n of m" and the count by round, with its definition. A task passes in a round if that is its last round, the latest local checks of the round passed and no reviewer's latest verdict asks for changes. A reviewer escalating does not count against a round. Rounds are the distinct commits checked between the latest `build_started` before the latest `gate` event and that event. A finished task without one is "not recorded" and left out.
 - AC-3: Counts are shown, not percentages, and no change from the previous period. A finished task is one with a `gate` event, dated by the latest one.
-- AC-4: Lead time shows "Data missing", because the time of a hand merge is only when swfactory noticed it.
-- AC-5: "See the tasks counted" lists them.
+- AC-4: Lead time is the median from spec approval to merge, and merges without `merged_at` are left out as "Data missing", with their number. The card says how it is calculated.
+- AC-5: "See the tasks counted" lists them, for each of the two measures. The lead time list shows when each task was approved and merged.
 
 ### F16 Metrics: escalation rate, escaped defects and gate agreement
 Screen: Metrics.
@@ -491,7 +497,8 @@ Every screen, state and action in `design/project`, except the "Prototype only" 
 | Repository and range pickers, summary, last updated | F15 |
 | Lead time, first-round pass rate | F15 |
 | Escalation rate, escaped defects, gate agreement | F16 |
-| Change from the previous period | Not built by F15, which shows counts only. F16 |
+| Change from the previous period | Not built by F15. F16 |
+| Agent time and waiting time in lead time | **None**: a time per stage is not recorded (G11) |
 | "See the tasks counted", "Close list" | F15, F16 |
 | "Go to board" | F15 |
 

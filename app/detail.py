@@ -46,6 +46,7 @@ LABELS = {
     "pull_request": "Pull request",
     "ci": "CI",
     "merge": "Merge",
+    "outcome": "Outcome",
 }
 Chip = tuple[str, str]  # word, kind
 DONE, FAILED, NOW = ("Done", "ok"), ("Checks failed", "bad"), ("Now", "work")
@@ -379,6 +380,12 @@ def moment(time: str) -> datetime | None:
         return found.astimezone() if usable else None
     except (ValueError, OverflowError, OSError):
         return None
+
+
+def merge_time(event: Event) -> datetime | None:
+    """When GitHub says the pull request was merged. None: it was not merged, or has no usable time."""
+    merged = (event.action, event.result) == ("merge", "merged")
+    return moment(event.merged_at) if merged and event.merged_at else None
 
 
 def activity(events: list[Event]) -> list[tuple[str, str, list[Entry]]]:

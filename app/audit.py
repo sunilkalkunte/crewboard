@@ -7,7 +7,7 @@ from typing import NamedTuple
 from urllib.parse import urlencode
 
 from app import reader
-from app.detail import ROLES, entry, moment, once, shown_time
+from app.detail import ROLES, entry, merge_time, moment, once, shown_time
 from app.reader import REVIEWERS, TASK, Event, EventLog, Problem
 from app.store import Action, Repo
 from app.views import Unread, explained
@@ -27,7 +27,7 @@ KINDS = {
 class Record(NamedTuple):
     """An event or an action, with the filter values that select it."""
 
-    when: datetime | None
+    when: datetime | None  # of a merge: its merge time, if it has one
     repo: Repo
     source: Event | Action
     task: str  # "" if it has no valid task id
@@ -40,6 +40,7 @@ class Row(NamedTuple):
     time: str
     event: str
     noticed: bool  # the time of a hand merge is when swfactory noticed it
+    missing: bool  # a merge without a merge time
     task: str
     link: str  # sets the task filter, "" without a valid task id
     repo: str
@@ -84,7 +85,8 @@ def audit(repos: list[Repo], actions: list[Action], wanted: Mapping[str, str]) -
             for event in reversed(once(log.events)):
                 task = f"{repo.id}-{event.task}" if TASK.fullmatch(event.task) else ""
                 who = f"actor:{event.actor}"
-                records.append(Record(moment(event.time), repo, event, task, who))
+                when = merge_time(event) or moment(event.time)
+                records.append(Record(when, repo, event, task, who))
     for one in reversed(actions):
         records.append(Record(moment(one.at), one.repo, one, "", f"name:{one.person}"))
     # Both sorts keep the order of equal records, so the one written later stays first.
@@ -148,10 +150,15 @@ def row(record: Record, repo: str, chosen: dict[str, str]) -> Row:
     one = record.source
     if isinstance(one, Action):
         return Row(
-            shown_time(one.at), ACTIONS[one.action], False, "", "", repo, one.person, "person",
+            shown_time(one.at), ACTIONS[one.action], False, False, "", "", repo, one.person, "person",
             "", "", "Done", "idle",
         )  # fmt: skip
     time, label, result, noticed = entry(one)
+    missing = False
+    if (one.action, one.result) == ("merge", "merged"):
+        missing = not merge_time(one)
+        if one.merged_at and not missing:
+            time, noticed = shown_time(one.merged_at), False
     if (one.actor, one.action) == ("session", "spec_written"):
         label += " (by session)"
     who, kind = ROLES[one.actor][1], "agent" if one.actor in AGENTS else "system"
@@ -159,8 +166,9 @@ def row(record: Record, repo: str, chosen: dict[str, str]) -> Row:
         who, kind = "person", "terminal"
     link = f"/audit?{urlencode(chosen | {'task': record.task})}" if record.task else ""
     return Row(
-        time, label, noticed, one.task, link, repo, who, kind, one.model or "",
-        (one.commit or "")[:7], result, KINDS.get(result, "idle"),
+        time, label, noticed, missing, one.task, link, repo, who, kind, one.model or "",
+        (one.commit or "")[:7], result,
+        "idle" if one.action == "outcome" else KINDS.get(result, "idle"),
     )  # fmt: skip
 
 
@@ -178,6 +186,7 @@ def line(record: Record, repo: str) -> str:
     shown = row(record, repo, {})
     time = record.when.isoformat() if record.when else shown.time
     event = shown.event + (" (time is when swfactory noticed it)" if shown.noticed else "")
+    event += " (merge time: Data missing)" if shown.missing else ""
     commit = record.source.commit if isinstance(record.source, Event) else ""
     values = (
         time, event, shown.task, repo, shown.who, shown.type, shown.model, commit or "", shown.result,

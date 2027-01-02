@@ -464,6 +464,7 @@ def test_labels(client: TestClient, repo: Path) -> None:
         "build_started": "Build started", "checks_started": "Checks started",
         "checks_finished": "Checks finished", "verdict": "Verdict", "gate": "Gate",
         "pull_request": "Pull request", "ci": "CI", "merge": "Merge",
+        "outcome": "Outcome",
     }  # fmt: skip
     assert all(map(reader.EVENT["action"], labels))
     events = [one(number, "session", action) for number, action in enumerate(labels)]

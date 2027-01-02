@@ -3,16 +3,18 @@
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from datetime import date, datetime, timedelta
+from statistics import median
 from typing import NamedTuple
 
 from app import reader
 from app.audit import labelled, place
-from app.detail import last, moment, shown_time
+from app.detail import last, merge_time, moment, shown_time
 from app.reader import REVIEWERS, TASK, Event, EventLog, Problem
 from app.store import Repo
 from app.views import Unread, explained
 
 RANGES = {"30": "Last 30 days", "90": "Last 90 days", "all": "All time"}
+LISTS = ("open", "lead")  # in the address: of the first-round pass rate, and of lead time
 FEW = 10  # finished tasks, below which the page says that there are too few
 
 
@@ -26,6 +28,13 @@ class Finished(NamedTuple):
     merged: bool
     rounds: int  # 0: not recorded
     passed: bool  # in the last round
+    approved: str  # where its lead time starts, "" without one
+    reached: str  # its merge time, "" without one
+    lead: timedelta | None  # None: not counted in the lead time
+
+    @property
+    def hours(self) -> str:
+        return shown_hours(self.lead.total_seconds()) if self.lead is not None else ""
 
 
 class Metrics(NamedTuple):
@@ -40,7 +49,28 @@ class Metrics(NamedTuple):
     any: bool = False  # the repo has a finished task, in the period or not
     undated: int = 0  # finished tasks whose time is unusable
     tasks: Sequence[Finished] = ()  # those in the period, the newest first
-    open: bool = False  # the list of them is shown
+    open: str = ""  # which list of them is shown
+
+    @property
+    def merged(self) -> list[Finished]:
+        return [task for task in self.tasks if task.merged]
+
+    @property
+    def leads(self) -> list[Finished]:
+        return [task for task in self.tasks if task.lead is not None]
+
+    @property
+    def untimed(self) -> int:
+        return sum(not task.reached for task in self.merged)
+
+    @property
+    def unapproved(self) -> int:
+        return len(self.merged) - len(self.leads) - self.untimed
+
+    @property
+    def median(self) -> str:
+        """Of at least one lead time."""
+        return shown_hours(median(t.lead.total_seconds() for t in self.tasks if t.lead is not None))
 
     @property
     def counted(self) -> int:
@@ -100,11 +130,13 @@ def metrics(repos: list[Repo], wanted: Mapping[str, str]) -> Metrics:
         task for task in every
         if not first or task.when and first <= task.when.date() <= now.date()
     ]  # fmt: skip
-    listed = bool(tasks) and wanted.get("list") == "open"
-    return shown._replace(
-        log=log, any=bool(every), undated=sum(not task.when for task in every),
-        tasks=titled(repo, tasks) if listed else tasks, open=listed,
-    )  # fmt: skip
+    shown = shown._replace(
+        log=log, any=bool(every), undated=sum(not task.when for task in every), tasks=tasks
+    )
+    listed = wanted.get("list", "")
+    if listed not in LISTS or not (shown.leads if listed == "lead" else tasks):
+        return shown
+    return shown._replace(tasks=titled(repo, tasks), open=listed)
 
 
 def finished(events: list[Event]) -> list[Finished]:
@@ -125,7 +157,10 @@ def finished(events: list[Event]) -> list[Finished]:
         gate, merge = found[number], last(found, "merge")
         merged = merge is not None and merge.result == "merged"
         when = moment(gate.time)
-        done.append(Finished(name, name, when, shown_time(gate.time), merged, *result(found[:number])))
+        rounds, passed = result(found[:number])
+        done.append(Finished(
+            name, name, when, shown_time(gate.time), merged, rounds, passed, *lead_time(found, merge)
+        ))  # fmt: skip
     # Equal times stay in this order: the one that is later in the log first.
     return sorted(done, key=lambda task: (task.when is not None, task.when), reverse=True)
 
@@ -144,6 +179,23 @@ def result(events: list[Event]) -> tuple[int, bool]:
     verdicts = {e.actor: e.result for e in latest if e.action == "verdict" and e.actor in REVIEWERS}
     passed = checked is not None and checked.result == "passed"
     return len(rounds), passed and "changes" not in verdicts.values()
+
+
+def lead_time(events: list[Event], merge: Event | None) -> tuple[str, str, timedelta | None]:
+    """When a task was approved and merged, and the time between them."""
+    ended = merge_time(merge) if merge else None
+    if not merge or not merge.merged_at or not ended:
+        return "", "", None
+    reached = shown_time(merge.merged_at)
+    for event in reversed(events):
+        begun = moment(event.time) if event.action == "approval" else None
+        if begun and begun <= ended:
+            return shown_time(event.time), reached, ended - begun
+    return "", reached, None
+
+
+def shown_hours(seconds: float) -> str:
+    return f"{int(seconds / 360 + 0.5) / 10:.1f} h"  # a half is rounded up
 
 
 def titled(repo: Repo, tasks: list[Finished]) -> list[Finished]:

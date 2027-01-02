@@ -56,7 +56,7 @@
       {% for row in audit.rows %}
       <tr>
         <td class="mono">{{ row.time }}</td>
-        <td>{{ row.event }}{% if row.noticed %} <span class="quiet">This is when swfactory noticed the merge.</span>{% endif %}</td>
+        <td>{{ row.event }}{% if row.noticed %} <span class="quiet">This is when swfactory noticed the merge.</span>{% endif %}{% if row.missing %} <span class="quiet">Merge time: Data missing</span>{% endif %}</td>
         <td>{% if row.link %}<a class="btn mono" href="{{ row.link }}">{{ row.task }}</a>{% else %}<span class="mono">{{ row.task or "—" }}</span>{% endif %} <span class="mono quiet">{{ row.repo }}</span></td>
         <td><strong>{{ row.who }}</strong> <span class="quiet">{{ row.type }}</span></td>
         <td>{{ row.model or "—" }}</td>

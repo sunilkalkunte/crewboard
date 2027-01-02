@@ -15,3 +15,6 @@ There is no release yet.
 - An Audit page with the events of every repository and Crewboard's own actions, filtered by repository,
   task, and person or agent, and "History" links that open it for one task.
 - "Export CSV" on the Audit page, which downloads every event that matches the filters.
+- A Metrics page with lead time, from a spec's approval to the merge, and the first-round pass rate,
+  for one repository.
+- Audit shows when a merge happened, where swfactory records it, and lists outcome events.
