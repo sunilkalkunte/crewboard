@@ -14,3 +14,4 @@ There is no release yet.
   header of every page.
 - An Audit page with the events of every repository and Crewboard's own actions, filtered by repository,
   task, and person or agent, and "History" links that open it for one task.
+- "Export CSV" on the Audit page, which downloads every event that matches the filters.

@@ -211,11 +211,15 @@ Risk: **high**, set in its spec, because it shows and filters people's names and
 
 ### F14 CSV export
 Screen: Audit.
-Risk: **high** · Control: no · Gate: **likely, reviewer's judgement** (it exports people's names).
+Risk: **high**, set in its spec, because it takes people's names and repo paths out of Crewboard into a file, puts untrusted repo text into a file that a spreadsheet may interpret, adds a route that sends the whole audit history, and has a layout, a download and behaviour in a spreadsheet that only a person can confirm · Control: no · Blocked by: nothing · Gate: **likely, reviewer's judgement** (it exports people's names).
 
-- AC-1: "Export CSV" downloads exactly the filtered rows with a header row.
-- AC-2: A cell beginning with `=`, `+`, `-`, `@`, tab or return is neutralised, so a spreadsheet cannot run it.
-- AC-3: Quotes, commas and newlines are escaped.
+- AC-1: "Export CSV" downloads exactly the filtered rows with a header row: every record that matches the applied filters, not only the 500 shown. With no match the file has the header row only.
+- AC-2: The columns are time, event, task, repo, who, who_type, model, commit and result. Times are ISO 8601 with the UTC offset, and commits are in full.
+- AC-3: A value beginning with `=`, `+`, `-`, `@`, tab, CR or LF gets a single quote in front of it, so that a spreadsheet does not run it in a file read as comma-separated.
+- AC-4: Every field is quoted and quotes are doubled, so commas, quotes and newlines stay inside their field.
+- AC-5: A filter that is not recognised gives a plain message and no file.
+- AC-6: What cannot be read is left out without a mark in the file. The page still reports it.
+- AC-7: The export needs a session, changes nothing and is not recorded.
 
 ### F15 Metrics: lead time and first-round pass rate
 Screen: Metrics; States "no merged tasks", "too few tasks", "data missing", "last updated".

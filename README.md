@@ -19,7 +19,7 @@ approve, stop or merge anything.
 | Task detail | Stages, agent activity, review verdicts, the diff and check results |
 | Spec approval | The spec view is built: the whole spec with its risk. Approving is not built |
 | Inbox | A read-only list of the tasks that need a human, with the recorded reasons. Answering is not built |
-| Audit | Built: swfactory's events and Crewboard's own actions, with filters. CSV export is not built |
+| Audit | Built: swfactory's events and Crewboard's own actions, with filters and CSV export |
 | Metrics | Not built. The page says so |
 | Merge review, New task, Settings | Not built |
 

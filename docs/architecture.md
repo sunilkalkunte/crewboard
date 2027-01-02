@@ -18,7 +18,7 @@ One Python process on 127.0.0.1, serving one person's browser.
 | reader | The only code that reads a registered repo's files. Opens the permitted files, validates them, returns typed records or a named problem | F04, F05, F06, F08, F09, F10, F11, F13 |
 | views | Turns records into the Board's columns, the list of waiting tasks with its counts and wording, and later metrics data | F06, F12 onwards |
 | detail | Turns one task's status, events, verdicts, checks and diff into the header, stages, activity, review verdicts, diff and check results of Task detail | F08, F09, F10 |
-| audit | Turns the event logs of all registered repos and Crewboard's own actions into the rows, filters and notes of Audit | F13 |
+| audit | Turns the event logs of all registered repos and Crewboard's own actions into the rows, filters and notes of Audit, and into its CSV export | F13, F14 |
 | spec | Turns one task's `spec.md` and status into the spec view: title, risk, sections and their formatting | F11 |
 | live | Runs checks with the reader's `watch` and tells open pages over SSE that a check was completed, and whether the tasks may have changed | F07 |
 | control | Calls swfactory's control interface and shows accepted or refused. Not started until swfactory ships it | F17 |
@@ -152,9 +152,9 @@ The design's agent strip, "Ready to merge" and "Stopped" panels are not built.
 - **A spec that cannot be used** is missing, a link, not a regular file, over the limit, unreadable, empty or not valid UTF-8. The page then shows the breadcrumb, the task id as heading, the status, the path and a fixed reason, with no sections and no risk.
 - **Live updates**: the page is replaced in place like Task detail (see [In the browser](#in-the-browser)).
 
-### Audit (F13)
+### Audit (F13, F14)
 
-`/audit` shows one history of the events of every registered repo and Crewboard's own actions. `app/audit.py` builds it from `all_events` and the `actions` table, off the event loop, on every request. It follows the design's Audit screen, without "Export CSV" (F14), and with an "Apply" button, the date in each row and the time at which the page was read.
+`/audit` shows one history of the events of every registered repo and Crewboard's own actions. `app/audit.py` builds it from `all_events` and the `actions` table, off the event loop, on every request. It follows the design's Audit screen, with "Export CSV" (below) but without its CSV preview panel, and with an "Apply" button, the date in each row and the time at which the page was read.
 
 - **Records**: one for each event, and one for each recorded add or remove of a repo ("Added repository", "Removed repository"). An event has Task detail's label, except that `spec_written` by `session` reads "Spec file changed (by session)" (G23). A hand merge says that its time is when swfactory noticed it. The page says that the model is the one the config asked for.
 - **Who**: `person` is shown as "person", type "terminal", because the log holds no name (G7). Reviewers and the spec writer are agents; `session`, `checks`, `gate` and `publish` are the system. Crewboard's own actions show the recorded name.
@@ -168,6 +168,16 @@ The design's agent strip, "Ready to merge" and "Stopped" panels are not built.
 - **Safety**: all text is escaped, and only a valid task id becomes part of a link. Nothing read from a repo is stored or logged. A chosen name is in the address, so it stays in the browser's history.
 - **"History" links** open the page with the Task filter set: in the breadcrumb of Task detail and of the spec view, and on each Inbox entry.
 - The page is not updated in place; a reload shows new events.
+
+**CSV export (F14).** "Export CSV" is a link to `/audit/export` with the filters that are applied to the page. It downloads `crewboard-audit.csv`. `export` in `app/audit.py` builds it off the event loop from a fresh read, with the same records, filters, order and duplicate rule as the page. It opens no file in a repo other than `events.jsonl`.
+
+- **Rows**: every matching record, without the limit of 500. With no matching record the file has the header row only.
+- **Columns**: `time,event,task,repo,who,who_type,model,commit,result`. `time` is ISO 8601 in local time with its UTC offset, or the recorded text if it is unusable. `task` is the id as recorded, and empty for Crewboard's own actions. `commit` is the full recorded commit. `event`, `repo`, `who`, `who_type` and `result` have the text of the page; a hand merge is "Merge (time is when swfactory noticed it)". What is absent is an empty field.
+- **Format**: UTF-8 with a byte order mark, and CR LF after each row. The header is not quoted. Every other field is in double quotes, with a double quote inside it doubled.
+- **Neutralising**: a value that begins with `=`, `+`, `-`, `@`, tab, CR or LF gets a single quote in front of it, in every column, so that a spreadsheet does not run it as a formula. This is meant for a file that is read as comma-separated.
+- **Unrecognised filter**: refused with status 400 and a plain message that repeats nothing from the address. No file is produced, so an export never holds more than was asked for.
+- **Unreadable data** is left out without a mark in the file. Only the page reports it.
+- **Not recorded**: an export changes nothing, and Crewboard keeps no record of who exported or when.
 
 ## Data model
 
@@ -255,7 +265,7 @@ Consequences to keep visible in the UI:
 | Spec approval | spec.md, status.json. The view is built (F11) | Open Audit for the task (F13). Approve, send back (Release 2) | Files likely to change, required verdicts (G9) |
 | Inbox | List and badge: `needs_human`, with the recorded reasons. "Also waiting": `awaiting_approval` and `would_merge`. The list is built (F12) | Open a task, or Audit for it (F13). Answer (Release 2) | Questions (G5) |
 | Merge review | spec.md, status.json, approver.json and other verdicts, factory.config.json | Merge, send back (Release 3) | Gate conditions, merge (G10) |
-| Audit | events.jsonl of every repo, plus Crewboard's `actions`. The list is built (F13) | Filter. Export (F14) | Names of people behind terminal actions, hand merges before swfactory records them (G1, G7) |
+| Audit | events.jsonl of every repo, plus Crewboard's `actions`. The list (F13) and the export (F14) are built | Filter, export as CSV | Names of people behind terminal actions, hand merges before swfactory records them (G1, G7) |
 | Metrics | Events and status of one repo | Filter, list the tasks counted | The time of a hand merge, other metrics fields (G1, G11) |
 | Projects | Registry, factory.config.json | Add, remove, check again | Installed version, changing settings (G8, G12) |
 | New task | Registry | Start a task (Release 3) | Control interface |

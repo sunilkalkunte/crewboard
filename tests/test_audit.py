@@ -138,7 +138,7 @@ def test_the_page(client: TestClient, repo: Path) -> None:
     log(repo, spec())
     page = client.get("/audit").text
     assert "<title>Crewboard: Audit</title>" in page and "<h1>Audit history</h1>" in page
-    assert NOT_BUILT not in page and "Export" not in page
+    assert NOT_BUILT not in page and page.count("Export CSV") == 1
     heads = re.findall(r'<th scope="col">(.*?)</th>', page)
     assert heads == ["Time", "Event", "Task", "Who", "Model", "Commit", "Result"]
     client.cookies.clear()
@@ -370,8 +370,8 @@ def test_the_form(client: TestClient, repo: Path) -> None:
     assert [attrs["autocomplete"] for tag, attrs, _ in found if tag == "select"] == ["off"] * 3
     assert chosen(page) == {"repo": "All repositories", "task": "All tasks", "who": "Everyone"}
     assert [shown for tag, _, shown in found if tag == "button"] == ["Apply"]
-    [clear] = [(attrs["href"], shown) for tag, attrs, shown in found if tag == "a"]
-    assert clear == ("/audit", "Clear filters")
+    after = [(attrs["href"], shown) for tag, attrs, shown in found if tag == "a"]
+    assert after == [("/audit", "Clear filters"), ("/audit/export", "Export CSV")]
     assert "disabled" not in form and "onchange" not in form
     empty = show(client, "/audit?repo=&task=&who=")
     assert rows(empty) == rows(page) and UNKNOWN not in empty
@@ -664,7 +664,7 @@ def test_text_is_escaped(
         assert "<script" not in page and "<img" not in page and "alert(1)</" not in page
         assert str(escape(nasty)) in page and str(escape(name)) in page
         for attrs in links(page):
-            assert re.fullmatch(r"/audit(\?[A-Za-z0-9=&%+_.-]+)?", attrs["href"] or "")
+            assert re.fullmatch(r"/audit(/export)?(\?[A-Za-z0-9=&%+_.-]+)?", attrs["href"] or "")
         assert not re.search(r"\sstyle=|\son\w+=", page)
     assert [row[3] for row in rows(show(client, who=f"name:{nasty}"))] == [f"{nasty} person"]
     assert "s3cret" not in caplog.text

@@ -31,6 +31,12 @@ These are known and not fixed. You do not need to report them again.
   slow, most of all Projects, which reads every line. Files over 10 MiB are not read.
 - **Very large diffs.** A `diff.patch` near 10 MiB with many files can make Task detail slow. Only a
   single file (1,500 lines) and the whole patch (10 MiB) are limited, not the total lines shown.
+- **Exported audit history.** The file from "Export CSV" holds people's names and repository paths,
+  so take care where you keep and send it. It does not show whether anything could not be read; the
+  Audit page does.
+- **Formulas in an export.** Values that a spreadsheet could run as a formula are neutralised for
+  reading the file as comma-separated. A spreadsheet set to split on another character, such as a
+  semicolon, may still treat part of a value as a formula.
 - **Shared data folder.** If `CREWBOARD_DATA_DIR` names a folder that other users can write to, they
   can redirect or read the database. The default, `~/.crewboard`, is private when Crewboard creates
   it.
