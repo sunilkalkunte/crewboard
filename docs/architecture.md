@@ -198,7 +198,7 @@ What the page does with them:
 - **List**: `list=open` in the address shows the finished tasks of the period, newest first, those left out included. The outcome is "Merged" if the task's latest `merge` event says `merged`, and otherwise "No merge recorded", because a hand merge may not have been noticed yet (G1). Titles are those of the Board.
 - **Lead time** always says "Data missing", because the time of a hand merge is only when swfactory noticed it (G11).
 - **States**: with no registered repo, the first-run panel. With no finished task in the repo, also without an event log, "No finished tasks yet" and no cards. With none in the period, "No finished tasks in this period." With 1 to 9, "Too few tasks". A folder or log that cannot be read is shown with its path and a fixed reason, without cards or a number of tasks. Unusable and skipped lines are counted, and the two empty texts then end with "in what Crewboard could read."
-- **What is read**: `events.jsonl` of the chosen repo. While the list is open, also the `status.json` and `spec.md` of its tasks, for the titles. Everything is escaped, and nothing is stored or logged. No name of a person is shown from the events.
+- **What is read**: `events.jsonl` of the chosen repo. While the list is open, also the `status.json` and `spec.md` of every task of that repo, through `board(path)`, for the titles. Everything is escaped, and nothing is stored or logged. No name of a person is shown from the events.
 - The page is not updated in place; a reload shows new events.
 
 ## Data model
