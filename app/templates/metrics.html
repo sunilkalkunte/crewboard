@@ -1,0 +1,121 @@
+{% extends "shell.html" %}
+{% macro number(count, what) %}{{ count }} {{ what }}{{ "" if count == 1 else "s" }}{% endmacro %}
+{% block main %}
+{% if not metrics.repo %}
+<h1>{{ screen }}</h1>
+{% include "first_run.html" %}
+{% else %}
+{% set address = "/metrics?repo=" ~ metrics.repo.id ~ "&range=" %}
+{% set limit = " in what Crewboard could read" if metrics.partial else "" %}
+<div class="filters">
+  <div class="intro">
+    <h1>{{ screen }}</h1>
+    <p class="quiet">How swfactory is doing on one repository. Nothing here describes a person.</p>
+  </div>
+  <form class="filters" method="get" action="/metrics">
+    <input type="hidden" name="range" value="{{ metrics.range }}">
+    <div class="field">
+      <label for="metrics-repo">Repository</label>
+      <select id="metrics-repo" name="repo" autocomplete="off">{% for key, label in metrics.repos.items() %}<option value="{{ key }}"{% if key == metrics.repo.id | string %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </div>
+    <button class="btn primary">Apply</button>
+  </form>
+  <div class="ranges" role="group" aria-label="Time range">
+    {% for key, label in ranges.items() %}
+    <a class="btn" href="{{ address ~ key }}"{% if key == metrics.range %} aria-current="true"><span aria-hidden="true">✓</span>{% else %}>{% endif %} {{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% if metrics.unknown %}
+<p class="state needed">The repository or time range in the address was not recognised, so the default is shown.</p>
+{% endif %}
+<p role="status" class="quiet updated"><span class="wrap">{{ metrics.repos[metrics.repo.id | string] }} · {{ metrics.period }}{% if not metrics.problem %} · {{ number(metrics.tasks | length, "finished task") }}{% endif %}</span> <span class="mono">Metrics last updated {{ metrics.read }}.<span id="outdated" hidden> Connection lost, so they may be out of date.</span></span></p>
+{% if metrics.problem %}
+<section class="card unread" aria-labelledby="unread">
+  <h2 class="ph" id="unread">Could not be read</h2>
+  <ul class="plain">
+    <li><strong>{{ metrics.repo.name }}</strong><span class="mono">{{ metrics.problem.path }}</span><span>{{ metrics.problem.reason }}</span></li>
+  </ul>
+</section>
+{% else %}
+{% set log = metrics.log %}
+{% if log and log.skipped %}
+<p>Older lines of the event log that were not read: {{ log.skipped }}. Only the newest lines are read.</p>
+{% endif %}
+{% if log %}
+{% set counts = [(log.broken, "broken"), (log.unsupported, "of an unsupported version"), (log.unexpected, "unexpected"), (log.half_written | int, "half-written at the end")] | selectattr(0) | list %}
+{% if counts %}
+<p>Lines of the event log that could not be used: {% for count, what in counts %}{{ count }} {{ what }}{{ ", " if not loop.last }}{% endfor %}.</p>
+{% endif %}
+{% endif %}
+{% if not metrics.any %}
+<section class="card none-yet">
+  <h2>No finished tasks yet{% if limit %}{{ limit }}.{% endif %}</h2>
+  <p>Metrics appear after the first gate result on this repository.</p>
+  <a class="btn" href="/">Go to board</a>
+</section>
+{% else %}
+{% if metrics.undated %}
+<p>Tasks whose finish time cannot be used: {{ metrics.undated }}. They are counted in All time only.</p>
+{% endif %}
+{% if not metrics.tasks %}
+<p class="nothing">No finished tasks in this period{{ limit }}.</p>
+{% elif metrics.few %}
+<p class="card few"><span class="chip idle">Too few tasks</span> <span>Only {{ number(metrics.tasks | length, "finished task") }} in this period. Shown as counts, with no change from the previous period.</span></p>
+{% endif %}
+{% set left = metrics.tasks | length - metrics.counted %}
+<div class="metrics">
+  <section class="card metric">
+    <h2>Lead time</h2>
+    <p class="value">No data</p>
+    <span class="chip idle">Data missing</span>
+    <p><strong>swfactory does not record the time of a hand merge.</strong></p>
+    <p>No change shown: data is missing.</p>
+    <p class="quiet definition">Time from approving the spec to merging.</p>
+  </section>
+  <section class="card metric">
+    <h2>First-round pass rate</h2>
+    <p class="value">{% if metrics.counted %}{{ metrics.first }} of {{ metrics.counted }}{% else %}—{% endif %}</p>
+    <ul class="plain">
+      {% for what, count in metrics.counts %}
+      <li>{{ what }}: {{ count }}</li>
+      {% endfor %}
+    </ul>
+    {% if left %}
+    <p>Not recorded, left out: {{ left }}.</p>
+    {% endif %}
+    <p>Shown as a count, with no change from the previous period.</p>
+    <p class="quiet definition">Tasks that passed in round 1: local checks passed and no reviewer asked for changes. A reviewer escalating does not count against a round. A task has at most 3 rounds.</p>
+    {% if metrics.tasks %}
+    <a class="btn" href="{{ address ~ metrics.range }}&amp;list=open#counted">{% if metrics.counted %}See the {{ number(metrics.counted, "task") }} counted{% else %}See the tasks left out{% endif %}</a>
+    {% endif %}
+  </section>
+</div>
+{% if metrics.open %}
+<section class="card" id="counted" aria-labelledby="counted-title">
+  <div class="counted-head">
+    <h2 id="counted-title">First-round pass rate: {{ number(metrics.counted, "task") }} counted{% if left %}, {{ left }} left out{% endif %}</h2>
+    <a class="btn" href="{{ address ~ metrics.range }}">Close list</a>
+  </div>
+  <div class="counted" role="region" aria-label="Tasks counted" tabindex="0">
+    <table>
+      <thead><tr><th scope="col">Task</th><th scope="col">Title</th><th scope="col">Finished</th><th scope="col">Outcome</th><th scope="col">Rounds</th></tr></thead>
+      <tbody>
+        {% for task in metrics.tasks %}
+        <tr>
+          <td class="mono">{{ task.id }}</td>
+          <td>{{ task.title }}</td>
+          <td>{{ task.time }}</td>
+          <td>{{ "Merged" if task.merged else "No merge recorded" }}</td>
+          <td>{% if not task.rounds %}not recorded, left out{% elif task.passed %}passed in round {{ task.rounds }}{% else %}did not pass in {{ number(task.rounds, "round") }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -25,6 +25,9 @@ Any added line in `requirements.txt` or `pyproject.toml` sends a change to you. 
 | Q8 | F06 | Four columns as drawn. Done reads "Holds merges swfactory has recorded. A merge made by hand stays in Waiting on you until swfactory records it." |
 | Q9 | F06, F12 | Empty states say "Nothing needs you." and "Nothing is escalated." |
 | Q10 | F03 | Crewboard may check that `.git` exists |
+| Q11 | F15 | A task passes in a round if the round's local checks passed and no reviewer said "changes". "escalate" does not fail a round. A gate result with no recorded round is "Not recorded" and left out of the share |
+| Q12 | F15 | Metrics keeps to counts also now that merges are partly recorded: "n of m" and the count by round, no percentage and no change from before. Lead time shows "Data missing" |
+| Q13 | F15 | The empty and "too few" texts of Metrics count finished tasks, not merged ones |
 
 ## Release 1: watch and audit
 
@@ -223,12 +226,12 @@ Risk: **high**, set in its spec, because it takes people's names and repo paths 
 
 ### F15 Metrics: lead time and first-round pass rate
 Screen: Metrics; States "no merged tasks", "too few tasks", "data missing", "last updated".
-Risk: **low** · Control: no · **Blocked by G1, G11 (lead time)** · Gate: no.
+Risk: **high**, set in its spec, because this repository merges low risk changes on its own, its layout and the lost-connection line can only be confirmed by a person, it shows more untrusted repo text, and it touches the browser script of every signed-in page · Control: no · Blocked by: nothing for what was built. Lead time waits for G11 · Gate: **yes**, "needs human". The checks by a person each give a reason, and the rule "tests or assertions were removed" may fire, because the tests that said Metrics is not built had to change.
 
 - AC-1: One repository and a range of 30 days, 90 days or all time can be chosen.
-- AC-2: First-round pass rate shows the share and the count by round, with its definition.
-- AC-3: Counts are shown, not percentages, and no change from the previous period, until merges are recorded. A finished task is one with a `gate` event, dated by the latest one.
-- AC-4: Lead time shows "Data missing" until merges are recorded.
+- AC-2: First-round pass rate shows "n of m" and the count by round, with its definition. A task passes in a round if that is its last round, the latest local checks of the round passed and no reviewer's latest verdict asks for changes. A reviewer escalating does not count against a round. Rounds are the distinct commits checked between the latest `build_started` before the latest `gate` event and that event. A finished task without one is "not recorded" and left out.
+- AC-3: Counts are shown, not percentages, and no change from the previous period. A finished task is one with a `gate` event, dated by the latest one.
+- AC-4: Lead time shows "Data missing", because the time of a hand merge is only when swfactory noticed it.
 - AC-5: "See the tasks counted" lists them.
 
 ### F16 Metrics: escalation rate, escaped defects and gate agreement
@@ -488,7 +491,7 @@ Every screen, state and action in `design/project`, except the "Prototype only" 
 | Repository and range pickers, summary, last updated | F15 |
 | Lead time, first-round pass rate | F15 |
 | Escalation rate, escaped defects, gate agreement | F16 |
-| Change from the previous period | F15, F16 |
+| Change from the previous period | Not built by F15, which shows counts only. F16 |
 | "See the tasks counted", "Close list" | F15, F16 |
 | "Go to board" | F15 |
 
@@ -523,7 +526,7 @@ Every screen, state and action in `design/project`, except the "Prototype only" 
 | Start refused | F22, F17 |
 | Run refused | F22, F17 |
 | CI values | F24 |
-| Metrics: no merged tasks | F15 |
+| Metrics: no merged tasks | F15, built as "No finished tasks yet" |
 | Metrics: too few tasks | F15, F16 |
 | Metrics: data missing | F15, F16 |
 | Metrics: last updated, connection lost | F15, F07 |
